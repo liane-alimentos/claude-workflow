@@ -3,7 +3,8 @@
 // Limite conhecido: lê o texto do comando. Scripts e interpretadores (`node x.mjs`, `./x.sh`, `npm run`) não são inspecionados.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const AGENTS = new Set(['architect', 'developer', 'reviewer']);
 const EDIT_TOOLS = { Edit: 'file_path', Write: 'file_path', NotebookEdit: 'notebook_path' };
@@ -14,7 +15,8 @@ const GIT_PURE_READS = [
   'ls-remote', 'ls-tree', 'merge-base', 'reflog', 'rev-list', 'rev-parse', 'shortlog', 'show', 'show-ref', 'status', 'version',
 ];
 const GIT_READS = new Set([...GIT_PURE_READS, 'branch', 'remote']);
-const ARCHITECT_GIT = new Set([...GIT_READS, 'add', 'commit']);
+// rm e mv só dentro da pasta de demandas, conferidos como escrita (ex.: tirar o us.md numa reclassificação).
+const ARCHITECT_GIT = new Set([...GIT_READS, 'add', 'commit', 'mv', 'rm']);
 const DEVELOPER_GIT = new Set([
   ...GIT_READS, 'add', 'am', 'apply', 'checkout', 'cherry-pick', 'commit', 'config', 'fetch', 'merge', 'mv', 'notes', 'pull', 'reset',
   'restore', 'revert', 'rm', 'stash', 'switch', 'tag',
@@ -71,9 +73,13 @@ class Denied extends Error {}
 const DEFAULT_CONFIG = Object.freeze({ branchPrincipal: 'main', pastaDemandas: 'docs/development', pastaHandoff: 'docs/handoff' });
 let CONFIG = DEFAULT_CONFIG;
 // Comandos extras do Reviewer (reviewerComandos), por programa e subcomando. Ex.: { "dotnet": ["build", "test"] }.
+// "*" libera qualquer argumento (programas sem subcomando, como pytest). Em "npx", a lista é de ferramentas locais,
+// sempre com --no-install: { "npx": ["vitest"] } libera npx --no-install vitest ...
 let REVIEWER_EXTRAS = new Map();
 // Programas que nunca entram em reviewerComandos: executam outro comando, alteram o Git ou gravam arquivos.
-const NEVER_REVIEWER_EXTRA = new Set(['git', 'gh', 'eval', 'node', 'npm', 'npx']);
+const NEVER_REVIEWER_EXTRA = new Set(['git', 'gh', 'eval', 'node', 'npm']);
+const ANY_ARGUMENTS = '*';
+const OUTPUT_OPTION = /^(-o|--output|--out|-out|--outfile|--outDir|--results-directory|--diag|--write)([=:].*)?$/i;
 
 function loadReviewerExtras(value) {
   if (value === undefined) return new Map();
@@ -82,10 +88,12 @@ function loadReviewerExtras(value) {
   for (const [program, subcommands] of Object.entries(value)) {
     const name = program.toLowerCase();
     if (!/^[a-z][\w.-]*$/.test(name) || SHELLS.has(name) || OPAQUE_EXECUTORS.has(name) || WRAPPERS.has(name) || WRITE_COMMANDS.has(name)
-      || NEVER_REVIEWER_EXTRA.has(name) || DIRECTORY_COMMANDS.has(name)) {
+      || NEVER_REVIEWER_EXTRA.has(name) || DIRECTORY_COMMANDS.has(name) || (REVIEWER_PROGRAMS.has(name) && name !== 'npx')) {
+      // Programas de leitura já liberados têm regras próprias de argumento (sed, uniq, rg), que um extra pularia.
       throw new Denied(`.claude/fluxo.json: ${program} não pode entrar em reviewerComandos.`);
     }
-    if (!Array.isArray(subcommands) || !subcommands.length || !subcommands.every((sub) => typeof sub === 'string' && /^[a-z][\w-]*$/i.test(sub))) {
+    if (!Array.isArray(subcommands) || !subcommands.length
+      || !subcommands.every((sub) => typeof sub === 'string' && (/^[a-z][\w-]*$/i.test(sub) || (sub === ANY_ARGUMENTS && name !== 'npx')))) {
       throw new Denied(`.claude/fluxo.json: reviewerComandos.${program} deve ser uma lista de subcomandos simples.`);
     }
     extras.set(name, new Set(subcommands));
@@ -507,9 +515,15 @@ function checkGitBranchListing(args) {
   }
 }
 
-function checkReadOnlyGit(agent, { subcommand, rest }) {
+function checkReadOnlyGit(agent, { directory, subcommand, rest }, projectDir) {
   const allowed = agent === 'reviewer' ? GIT_READS : ARCHITECT_GIT;
   if (!allowed.has(subcommand)) throw new Denied(`git ${subcommand} não está liberado para este agente.`);
+  // O Arquiteto só move e apaga dentro da pasta de demandas; checkWritePath aplica o limite.
+  if (subcommand === 'rm' || subcommand === 'mv') {
+    const targets = operands(rest.filter((arg) => arg !== '--'));
+    if (!targets.length) throw new Denied(`git ${subcommand} sem caminho.`);
+    for (const target of targets) checkShellTarget(agent, target, directory, projectDir, true);
+  }
   if (subcommand === 'branch') checkGitBranchListing(rest);
   if (subcommand === 'remote' && rest.some((arg) => arg !== '-v' && arg !== '--verbose')) throw new Denied('este agente só lista remotos.');
   if (subcommand === 'reflog' && /^(expire|delete)$/.test(rest[0] ?? '')) throw new Denied('este agente só lê o reflog.');
@@ -572,7 +586,7 @@ function checkGit(agent, args, state, projectDir) {
     if (!isInside(canonical(resolve(projectDir)), canonical(directory))) throw new Denied(`git ${subcommand} fora da pasta da demanda.`);
   }
   if (agent === 'developer') checkDeveloperGit(parsed, state, projectDir);
-  else checkReadOnlyGit(agent, parsed);
+  else checkReadOnlyGit(agent, parsed, projectDir);
 }
 
 function toNativePath(path) {
@@ -608,11 +622,20 @@ function isInside(parent, child) {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
+// Pasta temporária do Claude Code (o scratchpad da sessão fica sob <tmp>/claude*). Architect e Developer gravam ali
+// arquivos de trabalho; o resto da pasta temporária segue negado, porque pode conter outros projetos.
+function isClaudeTemp(absolute) {
+  const rel = relative(canonical(tmpdir()), absolute);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return false;
+  return /^claude/i.test(rel.split(sep)[0]);
+}
+
 function checkWritePath(agent, target, cwd, projectDir, destructive = false) {
   if (agent === 'reviewer') throw new Denied('o Reviewer não escreve arquivos.');
   const native = toNativePath(target);
   if (!cwd && !isAbsolute(native)) throw new Denied(`a pasta atual do comando não é conhecida; negado: ${target}.`);
   const absolute = canonical(resolve(cwd ?? '', native));
+  if (isClaudeTemp(absolute)) return;
   const project = canonical(resolve(projectDir));
   if (agent === 'architect') {
     if (!isInside(join(project, ...CONFIG.pastaDemandas.split(/[/\\]/)), absolute)) {
@@ -629,6 +652,9 @@ function checkWritePath(agent, target, cwd, projectDir, destructive = false) {
 function checkShellTarget(agent, target, cwd, projectDir, destructive) {
   if (agent === 'reviewer') throw new Denied('o Reviewer não escreve arquivos.');
   if (target.startsWith('~')) throw new Denied(`destino com ~ não é permitido: ${target}.`);
+  // A variável da pasta temporária no início do destino é conhecida; as demais seguem negadas.
+  const temp = /^(?:\$(?:env:)?(?:TMPDIR|TEMP|TMP)|\$\{(?:env:)?(?:TMPDIR|TEMP|TMP)\})(?=[/\\]|$)/i.exec(target);
+  if (temp) target = tmpdir() + target.slice(temp[0].length);
   if (/[$%{}]/.test(target)) throw new Denied(`destino calculado pelo shell não é permitido: ${target}.`);
   const glob = target.search(/[*?[]/);
   if (glob === -1) {
@@ -675,13 +701,21 @@ function writeTargets(program, args) {
 }
 
 // O Reviewer só lê, e alguns programas de leitura gravam ou executam por argumento.
+function checkNoOutputOptions(program, args) {
+  if (args.some((arg) => OUTPUT_OPTION.test(arg) || /^-o./.test(arg))) throw new Denied(`o Reviewer não usa opções de saída em ${program}.`);
+}
+
 function checkReviewerArguments(program, args) {
-  if (REVIEWER_EXTRAS.has(program)) {
+  if (program === 'npx' && REVIEWER_EXTRAS.has('npx') && args[0] === '--no-install' && REVIEWER_EXTRAS.get('npx').has(args[1] ?? '')) {
+    checkNoOutputOptions(program, args.slice(2));
+    return;
+  }
+  if (REVIEWER_EXTRAS.has(program) && program !== 'npx') {
     const allowed = REVIEWER_EXTRAS.get(program);
-    if (!allowed.has(args[0] ?? '')) throw new Denied(`o Reviewer só usa ${program} ${[...allowed].join(', ')}; ${program} ${args[0] ?? ''} não está liberado.`);
-    if (args.some((arg) => /^(-o|--output|--out|-out|--results-directory|--diag)([=:].*)?$/i.test(arg) || /^-o./.test(arg))) {
-      throw new Denied(`o Reviewer não usa opções de saída em ${program}.`);
+    if (!allowed.has(ANY_ARGUMENTS) && !allowed.has(args[0] ?? '')) {
+      throw new Denied(`o Reviewer só usa ${program} ${[...allowed].join(', ')}; ${program} ${args[0] ?? ''} não está liberado.`);
     }
+    checkNoOutputOptions(program, args);
     return;
   }
   if (program === 'npm' && args[0] !== 'test' && args[0] !== 'run') throw new Denied(`o Reviewer só usa npm test e npm run; npm ${args[0] ?? ''} não está liberado.`);
@@ -691,7 +725,8 @@ function checkReviewerArguments(program, args) {
     const withProject = (option === '-p' || option === '--project') && project && !project.startsWith('-') && !/[$@`%{}*?[\]]/.test(project) && rest.length === 0;
     const bare = option === undefined && project === undefined;
     if (flag !== '--no-install' || tool !== 'tsc' || noEmit !== '--noEmit' || !(bare || withProject)) {
-      throw new Denied('o Reviewer só usa npx --no-install tsc --noEmit, com -p ou --project opcional.');
+      const extra = REVIEWER_EXTRAS.has('npx') ? ` ou npx --no-install ${[...REVIEWER_EXTRAS.get('npx')].join('|')}` : '';
+      throw new Denied(`o Reviewer só usa npx --no-install tsc --noEmit, com -p ou --project opcional${extra}.`);
     }
   }
   if (program === 'sed') {

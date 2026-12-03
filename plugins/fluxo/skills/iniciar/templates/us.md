@@ -1,6 +1,7 @@
 # NNN-slug — Título da demanda
 
 - **Status:** us-em-revisão | us-aprovada | spec-em-revisão | spec-aprovada | tasks-em-revisão | tasks-aprovada | em-implementação | em-review | concluída
+- **Tipo:** funcionalidade | pequena
 - **Branch:** `feat/NNN-slug`
 - **Worktree:** `../worktrees/NNN-slug`
 - **Solicitante / data:** <quem, AAAA-MM-DD>
@@ -16,6 +17,12 @@ Numerados, verificáveis, em linguagem de negócio. A Spec e as Tasks citam este
 
 - **CA-1:** …
 - **CA-2:** …
+
+## Solução
+Só na funcionalidade pequena, que não tem `spec.md`; na funcionalidade completa, apague esta seção.
+- **Abordagem:** o que muda, em poucas linhas, citando os CA-N.
+- **Implantação:** apps afetadas; migration (não, numa pequena); variáveis de ambiente (só os nomes); passos antes e depois do deploy. "Nenhuma ação além do deploy" quando for o caso.
+- **Verificação:** o teste (ou a conferência manual) de cada CA-N.
 
 ## Fora de escopo
 - …

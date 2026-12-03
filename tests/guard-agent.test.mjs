@@ -476,6 +476,63 @@ test('fluxo.json: reviewerComandos libera só os subcomandos listados', () => {
   assertDenied(run('touch x'), 'a configuração não libera escrita');
 });
 
+test('fluxo.json: reviewerComandos com "*" e ferramentas do npx', () => {
+  const dir = join(sandbox, 'reviewer-extra-livre');
+  const plain = join(sandbox, 'reviewer-extra-livre-sem');
+  makeRepo(dir, 'feat/teste');
+  makeRepo(plain, 'feat/teste');
+  mkdirSync(join(dir, '.claude'), { recursive: true });
+  writeFileSync(join(dir, '.claude', 'fluxo.json'), JSON.stringify({ reviewerComandos: { pytest: ['*'], npx: ['vitest'], pnpm: ['test', 'build'] } }));
+  const run = (command, projectDir = dir) => decisionOf(runGuard('reviewer', JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: projectDir }), { projectDir }));
+
+  assertAllowed(run('pytest'), 'pytest sem argumentos');
+  assertAllowed(run('pytest tests/test_a.py -k total'), 'pytest com arquivo e filtro');
+  assertAllowed(run('npx --no-install vitest run src/a.test.ts'), 'npx vitest com arquivos');
+  assertAllowed(run('cd apps/web && pnpm build'), 'pnpm build');
+  assertAllowed(run('npx --no-install tsc --noEmit'), 'o tsc segue liberado');
+  assertDenied(run('pytest --junitxml=x --output=../fora'), 'pytest com saída');
+  assertDenied(run('npx vitest run'), 'npx sem --no-install');
+  assertDenied(run('npx --no-install eslint .'), 'ferramenta do npx fora da lista');
+  assertDenied(run('npx --no-install vitest run --outputFile ../x --output=../fora'), 'npx vitest com saída');
+  assertDenied(run('pnpm add x'), 'subcomando do pnpm fora da lista');
+  assertDenied(run('npx --no-install vitest run', plain), 'sem a configuração, vitest segue negado');
+
+  const invalid = join(sandbox, 'reviewer-extra-npx-livre');
+  makeRepo(invalid, 'feat/teste');
+  mkdirSync(join(invalid, '.claude'), { recursive: true });
+  writeFileSync(join(invalid, '.claude', 'fluxo.json'), JSON.stringify({ reviewerComandos: { npx: ['*'] } }));
+  assertDenied(run('git status', invalid), 'npx com "*" é configuração inválida');
+});
+
+test('architect e developer: escrita na pasta temporária do Claude', () => {
+  const claudeTemp = join(tmpdir(), 'claude', 'teste-guarda', 'scratchpad');
+  mkdirSync(claudeTemp, { recursive: true });
+  try {
+    for (const agent of ['architect', 'developer']) {
+      assertAllowed(edit(agent, 'Write', join(claudeTemp, 'nota.md')), `${agent}: Write no scratchpad`);
+      assertAllowed(bash(agent, `echo x > "${join(claudeTemp, 'a.txt')}"`), `${agent}: redirecionamento ao scratchpad`);
+      assertAllowed(bash(agent, 'echo x > $TEMP/claude/teste-guarda/b.txt'), `${agent}: $TEMP/claude`);
+      assertAllowed(bash(agent, 'echo x > ${TMPDIR}/claude/teste-guarda/b.txt'), `${agent}: \${TMPDIR}/claude`);
+      assertDenied(edit(agent, 'Write', join(tmpdir(), 'outro', 'a.txt')), `${agent}: resto da pasta temporária`);
+      assertDenied(bash(agent, 'echo x > $TEMP/outro.txt'), `${agent}: $TEMP fora de claude`);
+      assertDenied(bash(agent, 'echo x > $HOME/a.txt'), `${agent}: outra variável`);
+      assertDenied(bash(agent, `echo x > "${join(claudeTemp, '..', '..', '..', 'fora.txt')}"`), `${agent}: subida para fora`);
+    }
+    assertDenied(edit('reviewer', 'Write', join(claudeTemp, 'nota.md')), 'reviewer segue sem escrever');
+  } finally {
+    rmSync(join(tmpdir(), 'claude', 'teste-guarda'), { recursive: true, force: true });
+  }
+});
+
+test('architect: git rm e git mv só dentro da pasta de demandas', () => {
+  assertAllowed(bash('architect', 'git rm docs/development/999-x/us.md'), 'git rm do us.md');
+  assertAllowed(bash('architect', 'git mv docs/development/999-x/a.md docs/development/999-x/b.md'), 'git mv na pasta');
+  assertDenied(bash('architect', 'git rm src/a.ts'), 'git rm de código');
+  assertDenied(bash('architect', 'git mv docs/development/999-x/a.md src/a.md'), 'git mv para fora');
+  assertDenied(bash('architect', 'git rm -r docs'), 'git rm amplo');
+  assertDenied(bash('architect', 'git rm'), 'git rm sem caminho');
+});
+
 test('reviewer: variáveis de ambiente inofensivas antes do comando são aceitas', () => {
   const dir = join(sandbox, 'reviewer-variaveis');
   makeRepo(dir, 'feat/teste');
@@ -514,6 +571,7 @@ test('fluxo.json: reviewerComandos inválido nega', () => {
     shell: JSON.stringify({ reviewerComandos: { bash: ['-c'] } }),
     git: JSON.stringify({ reviewerComandos: { git: ['push'] } }),
     subcomando: JSON.stringify({ reviewerComandos: { dotnet: ['build;rm'] } }),
+    leitura: JSON.stringify({ reviewerComandos: { sed: ['*'] } }),
   };
   for (const [name, content] of Object.entries(cases)) {
     const dir = join(sandbox, `rcfg-${name}`);
