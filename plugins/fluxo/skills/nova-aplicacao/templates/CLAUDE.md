@@ -15,7 +15,7 @@ As demandas seguem o fluxo orquestrado do plugin `fluxo` (marketplace `liane`, r
 
 Em resumo: a sessão principal só orquestra; o `fluxo:architect` escreve US, Spec e Tasks, cada uma aprovada pelo responsável (numa funcionalidade pequena, US e Tasks juntas, com uma aprovação); o `fluxo:developer` escreve os testes a partir dos CA-N e implementa até passarem; o `fluxo:reviewer` e o `pr-review-toolkit` revisam; a sessão abre o PR, e o merge é do responsável.
 
-**Testes primeiro:** desenhe os testes a partir dos CA-N da spec antes de implementar, e implemente até passarem. Não se altera um teste para fazê-lo passar sem voltar à spec.
+**Testes primeiro, só onde há regra:** desenhe os testes a partir dos CA-N da spec antes de implementar, e implemente até passarem. Teste automatizado é para regra de negócio (cálculo, validação, permissão, persistência, contrato); tela que só mostra dados tem no máximo um teste de estrutura da página e a checagem de CSS. Não se altera um teste para fazê-lo passar sem voltar à spec.
 
 ## 2. Regras do projeto
 - **Login pelo Keycloak** (realm `liane`), no modelo "uma aplicação = um client": roles da aplicação como client roles, atribuídas por groups `/apps/<client>/<role>`, com `fullScopeAllowed: false`. Referência: [infra/keycloak/README.md do data-intelligence](https://github.com/liane-alimentos/data-intelligence/blob/main/infra/keycloak/README.md). As roles são lidas de `resource_access["<client>"].roles`, nunca de `realm_access`.

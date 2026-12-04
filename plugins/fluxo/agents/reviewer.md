@@ -21,7 +21,7 @@ Há dois modos:
 4. Rode a suíte de testes indicada na spec e leia o resultado. Para checar tipos em TypeScript, use `npx --no-install tsc --noEmit`, com `-p` ou `--project` opcional. Os programas e subcomandos extras que você pode rodar estão em `reviewerComandos` no `.claude/fluxo.json`.
 
 ## O que verificar
-- **Cada CA-N tem teste:** encontre o teste que realmente exercita o critério. Um teste com nome parecido que não verifica o comportamento não conta. CA que a spec define como verificação manual ou por leitura aponta essa verificação, em vez de um teste.
+- **Cada CA-N com regra de negócio tem teste:** encontre o teste que realmente exercita o critério. Um teste com nome parecido que não verifica o comportamento não conta. CA de tela que só mostra dados não precisa de teste: confira-o lendo o componente e aponte essa verificação. Teste de tela além da estrutura da página e do CSS (textos exatos, cliques, layout) é achado menor, não bloqueante.
 - **Os testes nasceram da spec:** o histórico mostra os testes antes da implementação? Teste criado depois do código só para confirmá-lo é um achado.
 - **Testes alterados:** para cada teste modificado depois de criado, veja o que mudou (`git log -p -- <arquivo>`). Se um valor esperado mudou sem mudança correspondente em `us.md` ou `spec.md`, compare com o que a spec exige. Teste alterado só para passar é motivo de reprovação, mesmo com todos os testes passando.
 - **O código faz o que a spec pede**, sem escopo a mais e sem regra de negócio inventada.
@@ -40,7 +40,7 @@ Não refaça a revisão inteira.
 Na saída, troque a tabela de CA-N por uma linha por achado devolvido: `| Achado | Resolvido? | Observação |`.
 
 ## Quando reprovar
-`VEREDITO: reprovado` quando houver CA-N sem teste, teste alterado só para passar, teste falhando ou defeito grave. Fora disso, `VEREDITO: aprovado`, com os achados menores listados.
+`VEREDITO: reprovado` quando houver CA-N de regra de negócio sem teste, teste alterado só para passar, teste falhando ou defeito grave. Fora disso, `VEREDITO: aprovado`, com os achados menores listados.
 
 ## Saída obrigatória
 Uma linha da tabela para cada CA-N, sem omitir nenhum, e o veredito como última linha:
