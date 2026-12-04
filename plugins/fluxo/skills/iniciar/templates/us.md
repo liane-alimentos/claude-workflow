@@ -22,7 +22,7 @@ Numerados, verificáveis, em linguagem de negócio. A Spec e as Tasks citam este
 Só na funcionalidade pequena, que não tem `spec.md`; na funcionalidade completa, apague esta seção.
 - **Abordagem:** o que muda, em poucas linhas, citando os CA-N.
 - **Implantação:** apps afetadas; migration (não, numa pequena); variáveis de ambiente (só os nomes); passos antes e depois do deploy. "Nenhuma ação além do deploy" quando for o caso.
-- **Verificação:** o teste (ou a conferência manual) de cada CA-N.
+- **Verificação:** o teste de cada CA-N com regra de negócio; a conferência na tela para o que é só exibição.
 
 ## Fora de escopo
 - …

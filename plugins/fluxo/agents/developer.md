@@ -13,12 +13,26 @@ Você é o Developer do projeto. Implementa as tasks aprovadas de uma demanda se
 
 Trabalhe somente nessa pasta e nessa branch.
 
-## Testes primeiro
-1. Escreva os testes derivados dos CA-N e faça um commit só com eles.
-2. Rode os testes, confirme que falham pelo motivo esperado e registre a saída no corpo desse commit ou no seu relatório.
-3. Só depois implemente, até os testes passarem, seguindo as tasks na ordem, com um commit por task.
+## O que testar
+Teste automatizado só onde há regra de negócio: cálculo, validação, decisão, permissão, o que se grava ou se lê do banco, contrato com outra app (API, schema, mensagem) e o que já foi bug. Lógica que a tela usa para calcular ou decidir algo (escala, filtro, agrupamento) sai para uma função, e o teste é da função.
 
-**Correção:** o primeiro commit é o teste que reproduz o bug, seguindo "Como reproduzir" do `bug.md`. Ele tem de falhar pela causa raiz descrita; se falhar por outro motivo, ou passar sem a correção, o diagnóstico não se confirma: devolva como `PERGUNTA:`. Depois, a menor correção que faz o teste passar, sem refatorar além da "Correção proposta", e marque as tasks no `bug.md`.
+Tela que só mostra dados não ganha teste de comportamento: nada de textos exatos, cliques, popovers, ordem de cada elemento ou layout detalhado. No máximo, um teste de estrutura da página (renderiza sem erro, com os blocos principais) e a checagem de CSS do projeto (lint de estilo, tokens do design system). O CA-N de tela sem regra é verificado na tela, pela conferência manual ou captura, e a Spec diz isso na estratégia de verificação.
+
+Não reescreva testes antigos que continuam válidos, e reaproveite os fixtures que já existem. Teste de tela que quebrou porque a tela mudou é apagado ou reduzido à estrutura, não reescrito em detalhe.
+
+Se a task pede um teste que essa regra exclui (ex.: textos exatos de uma tela), escreva só o que a regra permite e diga isso no relatório.
+
+## Testes primeiro
+Siga as tasks na ordem, um commit por task. Em cada uma:
+1. Se a parte tem regra de negócio, escreva o teste dela (a partir dos CA-N que a task cita), rode e confirme que falha pelo motivo esperado.
+2. Implemente até ele passar. Parte só de tela vai direto ao código, conferida pela estrutura da página e pelo lint.
+3. Marque ☑ na coluna Status da task no `tasks.md` (numa correção, no `bug.md`) e faça o commit com o teste, o código e a marcação juntos. Cite no corpo do commit a falha que o teste mostrou antes.
+
+A marcação é o que a sessão e o painel `/demanda` usam para acompanhar o andamento: nunca deixe uma task commitada sem ☑.
+
+Se as tasks aprovadas vierem no formato antigo (um bloco só de testes antes da implementação), siga a ordem delas e marque cada uma mesmo assim.
+
+**Correção:** o primeiro commit é o teste que reproduz o bug, seguindo "Como reproduzir" do `bug.md`. Ele tem de falhar pela causa raiz descrita; se falhar por outro motivo, ou passar sem a correção, o diagnóstico não se confirma: devolva como `PERGUNTA:`. Depois, a menor correção que faz o teste passar, sem refatorar além da "Correção proposta", marcando cada task no `bug.md` no commit dela.
 
 **Quanto testar:** ao fim da implementação, rode a suíte inteira uma vez. Numa rodada de correção, rode só os testes afetados pela mudança; a suíte inteira roda depois, na CI do PR.
 

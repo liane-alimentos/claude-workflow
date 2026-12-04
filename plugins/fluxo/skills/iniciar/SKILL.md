@@ -36,7 +36,7 @@ Faça numa branch própria (`docs/fluxo-orquestrado`, a partir da branch princip
      }
    }
    ```
-7. **No arquivo de regras**, troque qualquer fluxo antigo por uma seção curta: "Fluxo de trabalho: plugin `fluxo` — siga `/fluxo:orquestrar`; configuração em `.claude/fluxo.json`". Mantenha (e, se preciso, reorganize sob "Regras do projeto para o fluxo") o que é próprio do projeto: comandos de teste e build, contornos conhecidos, armadilhas, restrições de paralelismo e de operação em servidor. Inclua a regra "testes primeiro".
+7. **No arquivo de regras**, troque qualquer fluxo antigo por uma seção curta: "Fluxo de trabalho: plugin `fluxo` — siga `/fluxo:orquestrar`; configuração em `.claude/fluxo.json`". Mantenha (e, se preciso, reorganize sob "Regras do projeto para o fluxo") o que é próprio do projeto: comandos de teste e build, contornos conhecidos, armadilhas, restrições de paralelismo e de operação em servidor. Inclua a regra "testes primeiro, só onde há regra de negócio" (tela que só mostra dados: no máximo estrutura da página e CSS).
 8. **Revise o ambiente** (passo 9) antes do PR.
 9. **Ambiente.** Atritos de ambiente repetem em toda demanda e custam tempo de cada agente; resolva-os uma vez aqui. Confira e proponha ao usuário, com o que encontrou:
    - **Fins de linha:** sem `.gitattributes`, ou com um `pre-commit` que reescreve fins de linha, cada commit pode tocar milhares de arquivos. Proponha `* text=auto eol=lf` (com exceções como `*.ps1 text eol=crlf`, se o projeto precisar) e, se houver muitos arquivos com CRLF, uma renormalização (`git add --renormalize .`) num commit próprio.

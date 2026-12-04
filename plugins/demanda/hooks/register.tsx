@@ -108,7 +108,7 @@ export function semMarcacao(t: string) {
 /** As linhas da tabela de tasks (colunas #, Task, Spec, Verificação, Status). */
 export function lerTasks(md: string | null): Task[] {
   if (!md) return []
-  const linhas = md.split(/\r?\n/).filter(l => l.trim().startsWith('|'))
+  const todas = md.split(/\r?\n/)
   const celulas = (l: string) =>
     l
       .trim()
@@ -116,13 +116,18 @@ export function lerTasks(md: string | null): Task[] {
       .replace(/\|$/, '')
       .split('|')
       .map(c => c.trim())
-  const iCab = linhas.findIndex(l => celulas(l).some(c => semAcento(c) === 'task'))
+  const tabela = (l: string) => l.trim().startsWith('|')
+  const iCab = todas.findIndex(l => tabela(l) && celulas(l).some(c => semAcento(c) === 'task'))
   if (iCab < 0) return []
-  const cab = celulas(linhas[iCab]!).map(semAcento)
+  // Só a tabela de tasks: termina na primeira linha que não é de tabela, para não
+  // contar como task outra tabela do arquivo (ex.: a cobertura CA-N → tasks).
+  const fim = todas.findIndex((l, i) => i > iCab && !tabela(l))
+  const linhas = todas.slice(iCab, fim < 0 ? undefined : fim)
+  const cab = celulas(linhas[0]!).map(semAcento)
   const col = (nome: string) => cab.findIndex(c => c.startsWith(nome))
   const [cN, cT, cS, cV, cE] = [col('#'), col('task'), col('spec'), col('verifica'), col('status')]
   const out: Task[] = []
-  for (const l of linhas.slice(iCab + 1)) {
+  for (const l of linhas.slice(1)) {
     const c = celulas(l)
     if (c.every(x => /^:?-{2,}:?$/.test(x) || x === '')) continue
     const pega = (i: number) => (i >= 0 ? (c[i] ?? '') : '')

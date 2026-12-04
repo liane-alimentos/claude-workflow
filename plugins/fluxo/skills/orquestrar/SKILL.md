@@ -139,7 +139,7 @@ Formato: `us.md` = história e critérios de aceite numerados (CA-N); `spec.md` 
 Subagentes não falam com o usuário. Quando o `architect` ou o `developer` encerra com `PERGUNTA:`, a sessão leva a pergunta ao usuário e retoma o **mesmo** agente (SendMessage) com a resposta. A sessão não responde por conta própria nem inventa regra de negócio.
 
 ### 3. Implementação
-Ao acionar o `fluxo:developer`, a sessão grava o status `em-implementação` no `us.md` e no kanban. Ela informa a pasta do worktree, a branch e a pasta da demanda. Ele confere a pasta e a branch, escreve os testes em commit próprio, registra a falha e só então implementa, com um commit por task. Numa correção, o primeiro commit é o teste que reproduz o bug, e a falha registrada tem de ser a da causa raiz do `bug.md`.
+Ao acionar o `fluxo:developer`, a sessão grava o status `em-implementação` no `us.md` e no kanban. Ela informa a pasta do worktree, a branch e a pasta da demanda. Ele confere a pasta e a branch e segue as tasks na ordem: em cada uma, escreve o teste, registra a falha, implementa e faz um commit com o teste, o código e o ☑ da task no `tasks.md`. Para acompanhar, leia a coluna Status; task commitada sem ☑ é falha do Developer e deve ser cobrada. Numa correção, o primeiro commit é o teste que reproduz o bug, e a falha registrada tem de ser a da causa raiz do `bug.md`.
 
 ### 4. Revisão inicial
 **Antes de revisar, traga a branch principal.** A sessão faz `git fetch`; se a `origin/<branchPrincipal>` andou desde a criação da branch, aciona o `developer` para fazer o merge dela e resolver os conflitos. Assim a revisão não precisa ser refeita depois por causa do merge.
@@ -148,12 +148,12 @@ A sessão aciona em paralelo, informando a pasta da demanda e a referência-base
 - o agente `fluxo:reviewer`;
 - do `pr-review-toolkit`, com o pedido de que só leiam e com o diff completo da branch (por padrão o `code-reviewer` olha só o que não foi preparado):
   - `code-reviewer` e `silent-failure-hunter`, sempre;
-  - `pr-test-analyzer`, só numa funcionalidade completa (US, Spec e Tasks). Numa funcionalidade pequena ou numa correção, o `reviewer` já confere que cada CA-N tem teste.
+  - `pr-test-analyzer`, só numa funcionalidade completa (US, Spec e Tasks). Numa funcionalidade pequena ou numa correção, o `reviewer` já confere que cada CA-N de regra de negócio tem teste.
 
 O `reviewer` não aciona o plugin: os agentes do plugin herdam as ferramentas de edição, e isso anularia o limite de leitura dele. Por isso, a sessão consolida os resultados e, ao final, confere com `git status --porcelain` que nenhum arquivo mudou (fora o `tempos.md`, que é dela). O `code-simplifier` fica de fora, pois é feito para editar código.
 
 **Uma lista só, um veredito só.** A sessão junta os achados do `reviewer` e os do plugin numa única lista e classifica cada um:
-- **Bloqueante:** CA-N não atendido ou sem teste, teste alterado só para passar, teste falhando, defeito de segurança, perda ou corrupção de dado, erro engolido em silêncio, ou quebra de contrato.
+- **Bloqueante:** CA-N não atendido, CA-N de regra de negócio sem teste, teste alterado só para passar, teste falhando, defeito de segurança, perda ou corrupção de dado, erro engolido em silêncio, ou quebra de contrato.
 - **Menor:** o resto (estilo, nome, comentário, refatoração sugerida, caso raro sem impacto na entrega).
 - **Ruído:** falso positivo ou fora do escopo da demanda; é registrado e descartado.
 
@@ -210,7 +210,7 @@ A sessão não assume o trabalho do agente por conta própria.
 - **Guarda negou:** o agente não tenta contornar, e informa o bloqueio. A decisão é do usuário.
 - Sem force-push e sem merge na branch principal pelos agentes.
 - Tags de versão e GitHub Releases só pelo `/fluxo:publicar`, com o ok do usuário; a sessão da demanda não cria tag.
-- **Testes automatizados são a fonte da verdade:** desenhar os testes antes do desenvolvimento, a partir dos CA-N da spec; o `developer` implementa até passarem; o `reviewer` verifica que nasceram da spec.
+- **Testes automatizados são a fonte da verdade da regra de negócio:** desenhar os testes antes do desenvolvimento, a partir dos CA-N da spec; o `developer` implementa até passarem; o `reviewer` verifica que nasceram da spec. Tela que só mostra dados não ganha teste de comportamento: no máximo a estrutura da página e o CSS.
 - Nunca colocar segredos, senhas, tokens ou dados pessoais em docs, commits ou PRs.
 - Comentários de code review no PR (Copilot e outros): a sessão confere no código se procedem, propõe a resposta e só responde ou resolve no GitHub com o ok do usuário.
 

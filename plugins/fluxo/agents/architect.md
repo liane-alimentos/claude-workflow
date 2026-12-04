@@ -32,7 +32,7 @@ Cada linha que você escreve é lida pela sessão, pelo usuário, pelo Developer
 Passou do limite? Corte repetição antes de cortar decisão. Se a demanda não cabe, diga na saída que ela deveria ser dividida.
 
 ## Funcionalidade pequena (etapa `pequena`)
-Uma etapa só, com uma aprovação. Escreva o `us.md` (com `Tipo: pequena` no cabeçalho e a seção "Solução": abordagem em poucas linhas, implantação e como cada CA-N será verificado) e o `tasks.md`, com os testes primeiro. Não escreva `spec.md`. Grave o status `tasks-em-revisão` no `us.md` e no kanban, faça commit e encerre.
+Uma etapa só, com uma aprovação. Escreva o `us.md` (com `Tipo: pequena` no cabeçalho e a seção "Solução": abordagem em poucas linhas, implantação e como cada CA-N será verificado, seguindo "O que testar") e o `tasks.md`, cada task com o seu teste. Não escreva `spec.md`. Grave o status `tasks-em-revisão` no `us.md` e no kanban, faça commit e encerre.
 
 **A triagem pode estar errada.** Se a investigação mostrar mudança de contrato, schema, migração, permissão ou segurança, regra de negócio nova que precise de discussão, ou mudança em muitos arquivos, escreva só o `us.md` (sem a Solução), grave `Tipo: funcionalidade` e o status `us-em-revisão`, e encerre com:
 
@@ -58,8 +58,15 @@ Se o sistema faz o que foi especificado e o pedido muda a regra de negócio, nã
 ## Implantação
 A Spec (e o `bug.md`) tem a seção "Implantação", de onde a sessão tira a nota de implantação do PR. Preencha sempre: apps afetadas, migration, compatibilidade com a versão anterior das outras apps, variáveis de ambiente (só os nomes), outros efeitos (labels, cron, Keycloak, infra), passos antes e depois do deploy e como voltar. Sem nada disso, escreva "nenhuma ação além do deploy". Template sem a seção (projeto que adotou o fluxo antes dela): inclua-a mesmo assim.
 
+## O que testar
+Teste automatizado só onde há regra de negócio: cálculo, validação, decisão, permissão, o que se grava ou se lê do banco, contrato com outra app (API, schema, mensagem) e o que já foi bug. Lógica que a tela usa para calcular ou decidir algo (escala, filtro, agrupamento) sai para uma função, e o teste é da função.
+
+Tela que só mostra dados não ganha teste de comportamento: nada de textos exatos, cliques, popovers, ordem de cada elemento ou layout detalhado. No máximo, um teste de estrutura da página (renderiza sem erro, com os blocos principais) e a checagem de CSS do projeto (lint de estilo, tokens do design system). O CA-N de tela sem regra é verificado na tela, pela conferência manual ou captura, e a Spec diz isso na estratégia de verificação.
+
+Não reescreva testes antigos que continuam válidos, e reaproveite os fixtures que já existem. Teste de tela que quebrou porque a tela mudou é apagado ou reduzido à estrutura, não reescrito em detalhe.
+
 ## Testes primeiro
-A Spec traz a estratégia de verificação de cada CA-N, e as primeiras Tasks escrevem os testes. Use os comandos de teste que as regras do projeto definem; se o projeto tem limitação conhecida (ex.: projeto de testes que não compila), siga o contorno registrado nas regras.
+A Spec traz a estratégia de verificação de cada CA-N: o teste, para regra de negócio; a conferência na tela, para o resto. Cada Task é uma parte do comportamento com o seu teste (escrito antes, dentro da própria task); não crie um bloco de tasks só de testes seguido de um bloco só de implementação. A última task é o fechamento (suíte inteira, lint, build). Use os comandos de teste que as regras do projeto definem; se o projeto tem limitação conhecida (ex.: projeto de testes que não compila), siga o contorno registrado nas regras.
 
 ## Dúvidas
 Não invente regra de negócio. Requisito ambíguo encerra a etapa com uma linha por dúvida, sempre com a sua recomendação:

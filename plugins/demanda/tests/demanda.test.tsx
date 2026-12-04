@@ -25,6 +25,12 @@ const TASKS = `# 007-painel-pedidos — Tasks
 | 1 | Testes da lista (CA-1) | §Estratégia | falham antes | ☑ |
 | 2 | Implementar a lista | §Mudanças › Backend | teste 1 passa | ◐ |
 | 3 | Catálogo do **Pype**.<br>Criar \`src/pype.ts\`:<br>• os passos | §Mudanças › Catálogo | \`pype.test.ts\` passa<br>salvo o caso 4 | ☐ |
+
+## Cobertura
+
+| CA | Testes (task) |
+|---|---|
+| CA-1 | 1 |
 `
 
 const PANE = {
