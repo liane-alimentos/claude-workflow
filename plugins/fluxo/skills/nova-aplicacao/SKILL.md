@@ -78,16 +78,16 @@ Os marcadores não têm espaço (`{{slug}}`); as expressões do GitHub Actions (
 
 | Stack | Comandos |
 |---|---|
-| .NET 9 | `dotnet build`, `dotnet test`, `dotnet run --project <Api>` |
-| Python 3.12 (FastAPI) | `poetry install`, `poetry run pytest`, `poetry run ruff check .`, `poetry run uvicorn <app>:app --reload` |
-| Node.js (TypeScript) | `pnpm install`, `pnpm test`, `pnpm lint`, `pnpm dev` |
-| Next.js / React + Vite | `pnpm install` (com `GITHUB_TOKEN` para o design system), `pnpm dev`, `pnpm test`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` |
+| .NET 9 | `dotnet build`, `dotnet test`, só alguns testes: `dotnet test --filter <Nome>`, `dotnet run --project <Api>` |
+| Python 3.12 (FastAPI) | `poetry install`, `poetry run pytest`, só alguns testes: `poetry run pytest <arquivo> -k <nome>`, `poetry run ruff check .`, `poetry run uvicorn <app>:app --reload` |
+| Node.js (TypeScript) | `pnpm install`, `pnpm test`, só alguns testes: `pnpm test -- <arquivo>`, `pnpm lint`, `pnpm dev` |
+| Next.js / React + Vite | `pnpm install` (com `GITHUB_TOKEN` para o design system), `pnpm dev`, `pnpm test`, só alguns testes: `pnpm test -- <arquivo>`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` |
 
 No `ci.yml`, um backend Node.js usa uma cópia do job `web` apontando para `apps/{{backend}}`; os jobs das stacks não escolhidas saem.
 
 ## 4. Arquivos
 - **`README.md`**, **`CLAUDE.md`**, **`docs/deploy/DEPLOY.md`**, **`apps/*/README.md`**: dos modelos em `templates/`, preenchidos.
-- **`.claude/fluxo.json`**: `{ "branchPrincipal": "{{branch}}", "pastaDemandas": "docs/demandas", "kanban": "docs/demandas/README.md", "pastaHandoff": "docs/handoff", "pastaWorktrees": ".claude/worktrees", "regras": ["CLAUDE.md"], "apps": { "{{backend}}": "apps/{{backend}}", "{{frontend}}": "apps/{{frontend}}" } }` (em `apps`, só as que existirem; o nome é o prefixo da tag `<app>-vX.Y.Z` do `publish.yml`). Se o backend for .NET, acrescente `"reviewerComandos": { "dotnet": ["build", "test"] }`; se o frontend usar pnpm, `"reviewerComandos": { "pnpm": ["test", "lint"] }` (junte os dois quando houver ambos).
+- **`.claude/fluxo.json`**: `{ "branchPrincipal": "{{branch}}", "pastaDemandas": "docs/demandas", "kanban": "docs/demandas/README.md", "pastaHandoff": "docs/handoff", "pastaWorktrees": ".claude/worktrees", "regras": ["CLAUDE.md"], "apps": { "{{backend}}": "apps/{{backend}}", "{{frontend}}": "apps/{{frontend}}" } }` (em `apps`, só as que existirem; o nome é o prefixo da tag `<app>-vX.Y.Z` do `publish.yml`). Se o backend for .NET, acrescente `"reviewerComandos": { "dotnet": ["build", "test"] }`; se o frontend usar pnpm, `"reviewerComandos": { "pnpm": ["test", "lint", "build"] }` (junte os dois quando houver ambos). Não libere subcomandos que rodam qualquer programa, como `pnpm exec`, `pnpm dlx` ou `poetry run`.
 - **`.claude/settings.json`**: o mesmo do `/fluxo:iniciar` (marketplace `liane`, `fluxo@liane` e `pr-review-toolkit@claude-plugins-official`).
 - **`docs/demandas/_template/`**: copie os modelos de `../iniciar/templates/`.
 - **`docs/demandas/README.md`**: kanban de `templates/kanban.md`, com a **001 no backlog** ("Esqueleto das aplicações": `{{esqueleto}}`, login pelo Keycloak e layout com o design system).
@@ -99,7 +99,7 @@ No `ci.yml`, um backend Node.js usa uma cópia do job `web` apontando para `apps
   @liane-alimentos:registry=https://npm.pkg.github.com
   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
   ```
-- **`.gitignore`**: `.env`, `.env.*` (exceto `.env.example`), `node_modules/`, `bin/`, `obj/`, `.venv/`, `__pycache__/`, `.next/`, `dist/`, `.claude/worktrees/`, `.claude/settings.local.json`, `.tmp/`.
+- **`.gitignore`**: `.env`, `.env.*` (exceto `.env.example`), `node_modules/`, `bin/`, `obj/`, `.venv/`, `__pycache__/`, `.next/`, `dist/`, `coverage/`, `*.tsbuildinfo`, `.claude/worktrees/`, `.claude/settings.local.json`, `.tmp/`.
 - **`.gitattributes`**: `* text=auto eol=lf`. **`.editorconfig`**: UTF-8, LF, 2 espaços (4 em `.cs` e `.py`).
 
 Nenhum segredo nos arquivos: senhas, client secrets e tokens ficam fora do Git e entram por variável de ambiente; o `DEPLOY.md` só diz onde cada um é configurado.

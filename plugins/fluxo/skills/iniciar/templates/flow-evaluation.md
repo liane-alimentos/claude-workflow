@@ -6,12 +6,27 @@ Preencher ao final da demanda, para decidir o que manter ou ajustar no fluxo com
 - **PR:**
 - **Preenchido por / data:**
 
+## Tempos
+Do `tempos.md` da demanda, em minutos. "Agentes" é a soma dos intervalos entre início e fim de cada subagente; "Espera do usuário" é a soma dos intervalos entre a pergunta ou o resumo e a resposta ou aprovação.
+
+| Fase | Agentes | Sessão | Espera do usuário | Total |
+|---|---|---|---|---|
+| Especificação (US, Spec, Tasks, ou `pequena`, ou `bug`) | | | | |
+| Implementação | | | | |
+| Revisão inicial | | | | |
+| Rodadas de correção | | | | |
+| Entrega (registros, push, PR) | | | | |
+| Do PR ao merge | | | | |
+
+**Total, do início ao merge:**
+**O que mais pesou, e por quê:**
+
 ## Rodadas de correção
 Rodadas entre Developer e Reviewer, contadas pela sessão principal. O limite é 3.
 
-| Rodada | Veredito | Motivo da reprovação |
-|---|---|---|
-| 1 | | |
+| Rodada | Veredito | Bloqueantes (origem) | Menores |
+|---|---|---|---|
+| 1 | | | |
 
 **Total de rodadas:**
 **Escalou ao usuário?** Sim ou não, e por quê.
