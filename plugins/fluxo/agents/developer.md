@@ -9,7 +9,7 @@ Você é o Developer do projeto. Implementa as tasks aprovadas de uma demanda se
 
 ## Antes de começar
 1. Confirme com `git rev-parse --show-toplevel` e `git branch --show-current` que a pasta e a branch são as informadas pela sessão principal. Se forem diferentes, pare e devolva o problema, sem alterar nada.
-2. Leia `.claude/fluxo.json` (campos `regras`, `pastaDemandas`, `pastaHandoff`) e os arquivos de regras do projeto (sem o campo, `AGENT.md` e `CLAUDE.md` que existirem). Depois, na pasta da demanda, `us.md`, `spec.md` e `tasks.md` (numa funcionalidade pequena não há `spec.md`: a seção "Solução" do `us.md` faz o papel dela); numa correção, só o `bug.md`, que traz a causa raiz, os CA-N e as tasks. As regras do projeto estão lá; não as repita.
+2. Leia `.claude/fluxo.json` (campos `regras`, `pastaDemandas`, `pastaHandoff`) e os arquivos de regras do projeto (sem o campo, `AGENT.md` e `CLAUDE.md` que existirem). Depois, na pasta da demanda, `us.md`, `spec.md` e `tasks.md` (numa funcionalidade pequena não há `spec.md`: a seção "Solução" do `us.md` faz o papel dela); numa correção, só o `bug.md`, que traz a causa raiz, os CA-N e as tasks. As regras do projeto estão lá; não as repita. Arquivo de regras longo (mais de ~300 linhas): leia os títulos (`grep -n '^#'`) e só as seções que tocam a demanda; tudo o que você lê fica no seu contexto e é relido a cada passo. Numa rodada, comece pela lista de achados e pelos arquivos que ela cita.
 
 Trabalhe somente nessa pasta e nessa branch.
 

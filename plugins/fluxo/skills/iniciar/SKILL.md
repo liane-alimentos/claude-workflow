@@ -31,11 +31,11 @@ Faça numa branch própria (`docs/fluxo-orquestrado`, a partir da branch princip
        "liane": { "source": { "source": "github", "repo": "liane-alimentos/claude-workflow" } }
      },
      "enabledPlugins": {
-       "fluxo@liane": true,
-       "pr-review-toolkit@claude-plugins-official": true
+       "fluxo@liane": true
      }
    }
    ```
+   O `pr-review-toolkit` não é mais usado pelo fluxo (o `fluxo:reviewer` faz a revisão de código). Num repositório que o tem ligado, proponha tirá-lo do `enabledPlugins`. Proponha também desligar no projeto os conectores que ele não usa: cada um entra no contexto de toda sessão.
 7. **No arquivo de regras**, troque qualquer fluxo antigo por uma seção curta: "Fluxo de trabalho: plugin `fluxo` — siga `/fluxo:orquestrar`; configuração em `.claude/fluxo.json`". Mantenha (e, se preciso, reorganize sob "Regras do projeto para o fluxo") o que é próprio do projeto: comandos de teste e build, contornos conhecidos, armadilhas, restrições de paralelismo e de operação em servidor. Inclua a regra "testes primeiro, só onde há regra de negócio" (tela que só mostra dados: no máximo estrutura da página e CSS).
 8. **Revise o ambiente** (passo 9) antes do PR.
 9. **Ambiente.** Atritos de ambiente repetem em toda demanda e custam tempo de cada agente; resolva-os uma vez aqui. Confira e proponha ao usuário, com o que encontrou:
