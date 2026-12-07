@@ -13,7 +13,7 @@ Responda sempre em **português**.
 ## 1. Fluxo de trabalho: plugin `fluxo`
 As demandas seguem o fluxo orquestrado do plugin `fluxo` (marketplace `liane`, repositório `liane-alimentos/claude-workflow`). O manual está em **`/fluxo:orquestrar`**; a configuração deste repositório, em [`.claude/fluxo.json`](.claude/fluxo.json).
 
-Em resumo: a sessão principal só orquestra; o `fluxo:architect` escreve US, Spec e Tasks, cada uma aprovada pelo responsável (numa funcionalidade pequena, US e Tasks juntas, com uma aprovação); o `fluxo:developer` escreve os testes a partir dos CA-N e implementa até passarem; o `fluxo:reviewer` e o `pr-review-toolkit` revisam; a sessão abre o PR, e o merge é do responsável.
+Em resumo: a sessão principal só orquestra; o `fluxo:architect` escreve US, Spec e Tasks, cada uma aprovada pelo responsável (numa funcionalidade pequena, US e Tasks juntas, com uma aprovação); o `fluxo:developer` escreve os testes a partir dos CA-N e implementa até passarem; o `fluxo:reviewer` revisa; a sessão abre o PR, e o merge é do responsável.
 
 **Testes primeiro, só onde há regra:** desenhe os testes a partir dos CA-N da spec antes de implementar, e implemente até passarem. Teste automatizado é para regra de negócio (cálculo, validação, permissão, persistência, contrato); tela que só mostra dados tem no máximo um teste de estrutura da página e a checagem de CSS. Não se altera um teste para fazê-lo passar sem voltar à spec.
 

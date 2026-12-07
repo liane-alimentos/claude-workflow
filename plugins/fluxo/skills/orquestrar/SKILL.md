@@ -59,7 +59,7 @@ Há três caminhos. O tipo é decidido antes de abrir a sessão da demanda.
    - o tipo (funcionalidade, funcionalidade pequena, correção ou correção trivial), confirmado pelo usuário;
    - o pedido do usuário com as palavras dele, e as decisões já tomadas (numa correção, os passos para reproduzir e o comportamento esperado que o usuário informou);
    - a etapa de onde começar (a US numa funcionalidade, `pequena` numa funcionalidade pequena, o `bug` numa correção) e a instrução de seguir `/fluxo:orquestrar` como sessão da demanda.
-4. Acompanha as sessões filhas e responde às mensagens delas. Quando uma sessão filha fecha um turno, a coordenação informa o usuário em uma ou duas linhas e não conduz as etapas da demanda.
+4. **Encerra.** Aberta a sessão filha, a coordenação diz ao usuário que a demanda segue lá e que esta sessão pode ser fechada. Ela não acompanha as sessões filhas nem resume os turnos delas: cada resumo relê o contexto inteiro da coordenação. Se uma filha mandar mensagem, responde em poucas linhas. Para a próxima demanda, o usuário abre uma coordenação nova (ou esta, se ainda for o mesmo dia).
 
 **O que a coordenação não faz:** não aciona `fluxo:architect`, `fluxo:developer` nem `fluxo:reviewer` e não responde às perguntas da demanda pelo usuário. As aprovações de US, Spec, Tasks e diagnóstico acontecem na sessão da demanda, com o usuário.
 
@@ -77,12 +77,13 @@ Há três caminhos. O tipo é decidido antes de abrir a sessão da demanda.
 |---|---|---|---|
 | **Usuário** | — | Define a demanda, confirma o tipo, aprova US, Spec e Tasks (só as Tasks numa funcionalidade pequena, ou o diagnóstico da correção), decide escalações e faz o merge | — |
 | **Sessão de coordenação** | O escolhido pelo usuário | Conversa sobre o backlog, reserva o `NNN`, cria a branch e o worktree e abre uma sessão filha por demanda | Não aciona os subagentes do fluxo nem conduz as etapas |
-| **Sessão principal** (da demanda) | O escolhido pelo usuário | Cria a branch e o worktree (quando a coordenação não criou), delega, leva aprovações e perguntas ao usuário, conta as rodadas, grava os registros do fluxo (handoff, status `em-implementação`, `em-review` e `concluída`, `tempos.md` e `flow-evaluation.md`), faz o push e abre o PR | Não escreve código, testes, US, Spec nem Tasks |
+| **Sessão principal** (da demanda) | O escolhido pelo usuário | Cria a branch e o worktree (quando a coordenação não criou), delega, leva aprovações e perguntas ao usuário, conta as rodadas, grava os registros do fluxo (handoff, status `em-implementação`, `em-review` e `concluída`, e `flow-evaluation.md`), faz o push e abre o PR | Não escreve código, testes, US, Spec nem Tasks; não lê código nem diff (veja "Sessão leve"); não escreve no `tempos.md` |
 | **`Plan`** (opcional) | O padrão do agente | Explora código, docs e handoff e entrega um plano | Não altera estado |
-| **`fluxo:architect`** | `opus` | Escreve `us.md`, `spec.md` e `tasks.md`, uma etapa por vez (numa funcionalidade pequena, `us.md` e `tasks.md` juntos), ou o `bug.md` de uma correção, e faz commit | Não altera código; não faz push, merge nem rebase |
-| **`fluxo:developer`** | `sonnet` | Escreve os testes a partir dos CA-N, confirma que falham e implementa até passarem | Não decide dúvida de requisito; não altera teste só para fazê-lo passar; não faz push nem merge |
-| **`fluxo:reviewer`** | `opus` | Julga a implementação contra os CA-N e verifica que os testes nasceram da spec | Não edita arquivos nem altera o estado do Git |
-| **`pr-review-toolkit`** | Definido pelo plugin | Revisão complementar de código, testes e falhas silenciosas | Não confere a origem dos testes |
+| **`fluxo:architect`** | `opus`; `sonnet` na funcionalidade pequena e na correção | Escreve `us.md`, `spec.md` e `tasks.md`, uma etapa por vez (numa funcionalidade pequena, `us.md` e `tasks.md` juntos), ou o `bug.md` de uma correção, e faz commit | Não altera código; não faz push, merge nem rebase |
+| **`fluxo:developer`** | `sonnet` | Implementa as tasks, com o teste antes onde há regra de negócio; um agente novo por rodada | Não decide dúvida de requisito; não altera teste só para fazê-lo passar; não faz push nem merge |
+| **`fluxo:reviewer`** | `opus`; `sonnet` na funcionalidade pequena e na correção | Julga a implementação contra os CA-N, verifica que os testes nasceram da spec e procura defeitos no código (erro engolido, estado, segurança, contrato, teste fraco). É a única revisão | Não edita arquivos nem altera o estado do Git |
+
+**Modelo por tipo.** O modelo do agente vem do arquivo dele; a sessão o troca no acionamento, com o parâmetro `model` do Agent. Numa funcionalidade pequena e numa correção, acione o `architect` e o `reviewer` com `model: "sonnet"`. Na funcionalidade completa, use o padrão (`opus`). O `developer` é sempre `sonnet`.
 
 A guarda do plugin (`hooks/guard-agent.mjs`, ligada em `PreToolUse`) identifica o agente pelo `agent_type` e nega o que o papel não pode fazer. Na sessão principal e nos demais agentes, ela não interfere.
 
@@ -92,7 +93,7 @@ A guarda do plugin (`hooks/guard-agent.mjs`, ligada em `PreToolUse`) identifica 
 Usuário pede a demanda → sessão cria a branch e o worktree
 → Arquiteto: US → usuário aprova → Arquiteto: Spec → usuário aprova → Arquiteto: Tasks → usuário aprova
 → Developer implementa e faz commit
-→ Reviewer + plugin, em paralelo → reprovado: volta ao Developer (no máximo 3 rodadas; depois, escala ao usuário)
+→ Reviewer → reprovado: volta ao Developer (no máximo 3 rodadas; depois, escala ao usuário)
 → aprovado: a sessão grava os registros do fluxo, faz o push e abre o PR → o merge é do usuário
 ```
 
@@ -136,38 +137,39 @@ Formato: `us.md` = história e critérios de aceite numerados (CA-N); `spec.md` 
 
 **Correção:** há uma aprovação, a do diagnóstico (`bug.md`). Com ela, a sessão grava `diagnóstico-aprovado` e segue para a implementação. Na correção **trivial** confirmada pelo usuário na triagem, a sessão não para: apresenta o resumo do diagnóstico, grava `diagnóstico-aprovado` citando a confirmação da triagem e aciona o `developer`. Ela para, como no caso normal, quando o Arquiteto encerra com `TRIVIAL: não` ou `PERGUNTA:`, ou quando o diagnóstico mostra algo fora do critério de trivial.
 
-Subagentes não falam com o usuário. Quando o `architect` ou o `developer` encerra com `PERGUNTA:`, a sessão leva a pergunta ao usuário e retoma o **mesmo** agente (SendMessage) com a resposta. A sessão não responde por conta própria nem inventa regra de negócio.
+Subagentes não falam com o usuário. Quando o `architect` ou o `developer` encerra com `PERGUNTA:`, a sessão leva a pergunta ao usuário e retoma o **mesmo** agente (SendMessage) com a resposta, porque ele está no meio da etapa. Etapa nova ou rodada nova é sempre um agente novo (veja "Sessão leve"). A sessão não responde por conta própria nem inventa regra de negócio.
 
 ### 3. Implementação
-Ao acionar o `fluxo:developer`, a sessão grava o status `em-implementação` no `us.md` e no kanban. Ela informa a pasta do worktree, a branch e a pasta da demanda. Ele confere a pasta e a branch e segue as tasks na ordem: em cada uma, escreve o teste, registra a falha, implementa e faz um commit com o teste, o código e o ☑ da task no `tasks.md`. Para acompanhar, leia a coluna Status; task commitada sem ☑ é falha do Developer e deve ser cobrada. Numa correção, o primeiro commit é o teste que reproduz o bug, e a falha registrada tem de ser a da causa raiz do `bug.md`.
+Ao acionar o `fluxo:developer`, a sessão grava o status `em-implementação` no `us.md` e no kanban. O brief é curto: a pasta do worktree, a branch, a pasta da demanda e as tasks a fazer. O Developer lê os documentos; a sessão não os copia no brief. Ele confere a pasta e a branch e segue as tasks na ordem: em cada uma, escreve o teste, registra a falha, implementa e faz um commit com o teste, o código e o ☑ da task no `tasks.md`. Para acompanhar, use `git log --oneline` e a coluna Status; task commitada sem ☑ é falha do Developer e deve ser cobrada. Numa correção, o primeiro commit é o teste que reproduz o bug, e a falha registrada tem de ser a da causa raiz do `bug.md`.
 
 ### 4. Revisão inicial
 **Antes de revisar, traga a branch principal.** A sessão faz `git fetch`; se a `origin/<branchPrincipal>` andou desde a criação da branch, aciona o `developer` para fazer o merge dela e resolver os conflitos. Assim a revisão não precisa ser refeita depois por causa do merge.
 
-A sessão aciona em paralelo, informando a pasta da demanda e a referência-base do diff (`origin/<branchPrincipal>`):
-- o agente `fluxo:reviewer`;
-- do `pr-review-toolkit`, com o pedido de que só leiam e com o diff completo da branch (por padrão o `code-reviewer` olha só o que não foi preparado):
-  - `code-reviewer` e `silent-failure-hunter`, sempre;
-  - `pr-test-analyzer`, só numa funcionalidade completa (US, Spec e Tasks). Numa funcionalidade pequena ou numa correção, o `reviewer` já confere que cada CA-N de regra de negócio tem teste.
+A sessão aciona o `fluxo:reviewer`, informando a pasta da demanda e a referência-base do diff (`origin/<branchPrincipal>`). Ele é a única revisão: confere os CA-N e procura defeitos no código. O `pr-review-toolkit` não é mais usado: os agentes dele herdam todas as ferramentas da sessão e começam cada chamada com ~60 mil tokens de contexto, contra ~15 mil de um agente do fluxo.
 
-O `reviewer` não aciona o plugin: os agentes do plugin herdam as ferramentas de edição, e isso anularia o limite de leitura dele. Por isso, a sessão consolida os resultados e, ao final, confere com `git status --porcelain` que nenhum arquivo mudou (fora o `tempos.md`, que é dela). O `code-simplifier` fica de fora, pois é feito para editar código.
-
-**Uma lista só, um veredito só.** A sessão junta os achados do `reviewer` e os do plugin numa única lista e classifica cada um:
+**A classificação é do Reviewer.** A sessão usa a lista dele como veio:
 - **Bloqueante:** CA-N não atendido, CA-N de regra de negócio sem teste, teste alterado só para passar, teste falhando, defeito de segurança, perda ou corrupção de dado, erro engolido em silêncio, ou quebra de contrato.
 - **Menor:** o resto (estilo, nome, comentário, refatoração sugerida, caso raro sem impacto na entrega).
 - **Ruído:** falso positivo ou fora do escopo da demanda; é registrado e descartado.
 
-A revisão é **reprovada** se houver ao menos um achado bloqueante, venha do `reviewer` ou do plugin. Um `VEREDITO: aprovado` do `reviewer` com bloqueante do plugin é reprovação: o achado vai ao `developer` na mesma rodada, e não numa rodada nova depois. Na reprovação, os achados menores vão junto. Na aprovação, eles vão para o PR como pendências e não abrem rodada.
+A revisão é **reprovada** se houver ao menos um achado bloqueante. Na reprovação, os achados menores vão junto. Na aprovação, eles vão para o PR como pendências e não abrem rodada. A sessão não promove um achado menor a bloqueante por conta própria; se discordar da classificação, leva a dúvida ao usuário.
 
 ### 5. Rodadas de correção
-Reprovado o trabalho, a sessão devolve ao `developer` a lista consolidada de uma vez (bloqueantes e menores) e depois revisa a rodada. Cada ida e volta é uma rodada.
+Reprovado o trabalho, a sessão aciona um **`developer` novo** com a lista de achados de uma vez (bloqueantes e menores), a pasta, a branch e o último commit revisado, e depois revisa a rodada. Cada ida e volta é uma rodada.
 
-- **A revisão da rodada é focada.** Só o `reviewer` roda, sem o plugin. Ele recebe a lista devolvida e a referência do último commit revisado, confere cada achado no diff da rodada (`git diff <último-revisado>..HEAD`) e roda só os testes afetados. Achado novo só conta se estiver no diff da rodada.
-- **Plugin de volta só com mudança grande.** Se a rodada mexeu em arquivos fora dos achados, ou num volume de código comparável ao da implementação, a sessão aciona também o `code-reviewer`, só sobre o diff da rodada.
+- **Agente novo a cada rodada.** Não retome o Developer ou o Reviewer da rodada anterior com SendMessage: o contexto dele cresce a cada rodada e é relido em cada passo (na demanda 050 do credito-gov, um Developer retomado chegou a 700 mil tokens por chamada). O agente novo começa com ~15 mil e lê só o que a rodada precisa.
+- **A revisão da rodada é focada.** Um `reviewer` novo recebe a lista devolvida e a referência do último commit revisado, confere cada achado no diff da rodada (`git diff <último-revisado>..HEAD`) e roda só os testes afetados. Achado novo só conta se estiver no diff da rodada.
 - **Suíte inteira só nas pontas.** O `developer` roda a suíte inteira ao fim da implementação, e o `reviewer` a roda na revisão inicial. Nas rodadas, os dois rodam só os testes afetados. A CI do PR cobre a suíte no fim.
 - **A sessão conta e registra as rodadas**, porque os subagentes não sabem quantas já houve.
 - **Limite de 3 rodadas.** Se a terceira terminar reprovada, a sessão escala ao usuário, com os achados em aberto, e não aciona o `developer` de novo sem a decisão dele.
 - **Rodada só por bloqueante.** A sessão não abre rodada por conta própria para achado menor.
+
+### 5a. Rodadas de tela
+Depois da revisão, o usuário costuma conferir a tela no ar e pedir ajustes. Ajuste só visual (CSS, layout, texto, ícone, ordem de elementos, sem regra de negócio, sem API e sem dado novo) segue um caminho curto:
+- A sessão aciona um `developer` novo com o pedido do usuário nas palavras dele (e as capturas, se houver). Ele implementa, roda os testes afetados, lint e build, e faz commit. **Sem Reviewer nessa rodada.**
+- Decisão visual sem mockup (peso, cor, destaque, o que vem primeiro) vira pergunta ao usuário com duas opções antes de codificar, em vez de a sessão escolher.
+- Ajuste que mexe em regra, dado, API ou permissão não é de tela: segue o caminho da seção 5, com Reviewer.
+- Antes do PR, se houve rodadas de tela, um `reviewer` novo faz **uma** revisão de rodada sobre o diff acumulado desde o último commit revisado.
 
 ### 6. Entrega
 Com o veredito `aprovado`, a sessão escreve, num commit próprio, o handoff (`<pastaHandoff>/SESSION-HANDOFF-AAAA-MM-DD-NNN.md`, a partir dos resultados entregues pelo `developer`) e a **nota de implantação** (`<pastaReleases>/pendentes/NNN-slug.md`, do template `nota-implantacao.md`, a partir da seção "Implantação" da Spec, da "Solução" do `us.md` numa funcionalidade pequena, ou do `bug.md`, e do diff), e grava o status `em-review` no `us.md` (ou no `bug.md`) e no kanban. Os campos do cabeçalho da nota (Apps, Mudança, Migration, Compatível com a versão anterior, Variáveis de ambiente) são conferidos no diff, não copiados da Spec às cegas. Demanda só de documentação, sem nada a publicar, não tem nota. Confere por `git diff` que só documentação mudou desde o commit aprovado. Depois, faz o push, abre o PR (descrição em pt-BR, gravada em arquivo UTF-8 e passada com `--body-file`: resumo, CA atendidos, testes, o que falta testar manualmente e a implantação resumida, com o link da nota) e reporta ao usuário o que foi feito, os riscos e as pendências. **O merge é do usuário.**
@@ -175,17 +177,17 @@ Com o veredito `aprovado`, a sessão escreve, num commit próprio, o handoff (`<
 Depois do merge, a sessão reúne os dados (inclusive a seção "Tempos", a partir do `tempos.md`) e grava uma cópia preenchida de `flow-evaluation.md` na pasta da demanda, junto com o status `concluída`. O `developer` não a grava. A publicação (versão, tags, runbook) não é da demanda: várias demandas saem juntas pelo `/fluxo:publicar`, na sessão de coordenação.
 
 ## Registro de tempo
-A sessão da demanda mantém `<pastaDemandas>/NNN-slug/tempos.md`, para que a avaliação do fluxo meça minutos, e não só tokens. A cada evento, ela acrescenta uma linha com a hora local (`date '+%Y-%m-%d %H:%M'` ou `Get-Date -Format 'yyyy-MM-dd HH:mm'`):
+O `tempos.md` da demanda (`<pastaDemandas>/NNN-slug/tempos.md`) é gravado **pelo hook do plugin**, sem passar pela sessão: início de cada subagente (com a descrição do acionamento), retomada, fim, cada mensagem do usuário e cada fim de turno da sessão, com a hora local. A sessão **não** escreve nele: na demanda 052 do credito-gov, anotar os horários à mão custou um terço de todos os tokens da sessão.
 
-```text
-| Quando | Evento | Quem |
-|---|---|---|
-| 2026-12-03 09:10 | início da etapa us | architect |
-| 2026-12-03 09:24 | fim da etapa us | architect |
-| 2026-12-03 09:40 | aprovação da US | usuário |
-```
+Para que a linha de início diga a etapa, a sessão põe a etapa ou a rodada na `description` do Agent (por exemplo, "Arquiteto: etapa pequena", "Developer: rodada 2", "Developer: tela 3", "Reviewer: revisão inicial"). Depois do merge, a sessão lê o `tempos.md` **uma vez** para preencher a seção "Tempos" do `flow-evaluation.md`. O arquivo é um registro do fluxo: entra no commit da entrega e no do `flow-evaluation.md`. Um `git add` amplo dos subagentes que o leve junto não é problema.
 
-Eventos: início e fim de cada acionamento de subagente (com a etapa ou a rodada), pergunta levada ao usuário e resposta, aprovação, intervenção da própria sessão que leve mais de alguns minutos (rodar testes, resolver conflito), push, PR aberto e merge. O arquivo é um registro do fluxo: a sessão o inclui no commit da entrega e no do `flow-evaluation.md`. Os subagentes não o editam, e um `git add` amplo deles que o leve junto não é problema.
+## Sessão leve
+A sessão da demanda é a parte mais cara do fluxo: ela começa com ~85 mil tokens (instruções, ferramentas, conectores) e relê o contexto inteiro a cada passo. Por isso ela coordena e conversa com o usuário, e o resto é de um agente ou automático.
+- **Não leia código, diff nem saída longa de teste.** Para conferir o trabalho, use `git log --oneline`, `git diff --stat` e a coluna Status do `tasks.md`; os detalhes são do Reviewer. Leitura pontual só para responder a uma pergunta do usuário.
+- **Brief curto:** pasta, branch, documentos da demanda, etapa ou rodada, e a lista de achados ou o pedido do usuário. O agente lê os documentos; não os copie.
+- **Relatório curto:** peça aos agentes o formato de saída obrigatório deles, sem colar diffs nem saídas completas de teste.
+- **Não fique conferindo o agente.** Agente em segundo plano avisa quando termina. Só verifique o estado dele se o usuário perguntar ou se não houver aviso depois de muito tempo (mais de 30 min sem nenhum commit).
+- **Contexto longo:** depois da aprovação das Tasks e a cada 3 rodadas de tela, sugira ao usuário rodar `/compact` nesta sessão. Os registros do fluxo (us.md, tasks.md, kanban, tempos.md) guardam o estado; a sessão retoma a partir deles.
 
 ## Retomar uma demanda em outra sessão
 Uma branch só pode estar em um worktree por vez. Quando a demanda passa de uma sessão para outra (as Tasks aprovadas numa sessão e a implementação noutra, por exemplo), a branch não pode ficar presa no worktree da sessão anterior.
@@ -201,7 +203,7 @@ Falha é um agente que trava, encerra com erro ou entrega algo fora do formato o
 
 A sessão não assume o trabalho do agente por conta própria.
 
-**Verificação enquanto o agente roda:** a cada 10 minutos, a sessão confere o estado do subagente, os commits e a transcrição, e encerra a verificação quando ele termina. Se o agente estiver concluído sem relatório, a sessão lê a última mensagem na transcrição: o relatório de um subagente retomado pode não chegar à sessão.
+**Enquanto o agente roda:** a sessão espera o aviso de término, sem verificar periodicamente (veja "Sessão leve"). Se o agente estiver concluído sem relatório, a sessão lê só a última mensagem na transcrição.
 
 ## Regras
 - **A sessão principal só orquestra:** delega, leva as aprovações ao usuário, faz o push e abre o PR, sem escrever código, testes, US, Spec nem Tasks. Exceção: os registros do fluxo (handoff, status e `flow-evaluation.md`).
@@ -223,7 +225,8 @@ A sessão não assume o trabalho do agente por conta própria.
 - Status da correção: `diagnóstico-em-revisão` → `diagnóstico-aprovado` → `em-implementação` → `em-review` → `concluída` (ou `cancelada`), no `bug.md` e no kanban.
 
 ## Requisitos de cada máquina
-- **Plugins:** `fluxo@liane` e `pr-review-toolkit@claude-plugins-official`, habilitados no `.claude/settings.json` do projeto; cada máquina instala uma vez.
+- **Plugins:** `fluxo@liane`, habilitado no `.claude/settings.json` do projeto; cada máquina instala uma vez. O `pr-review-toolkit` não é mais usado pelo fluxo e pode ser desligado no projeto.
+- **Conectores:** cada conector ligado (e-mail, Drive, design, navegador) entra no contexto de toda sessão. Num repositório do fluxo, desligue os que o projeto não usa.
 - **Node:** a guarda roda em Node. Sem ele, o hook falha sem bloquear.
 - **Nova sessão:** agentes e hooks são lidos no início da sessão; depois de instalar ou atualizar o plugin, reinicie a sessão.
 

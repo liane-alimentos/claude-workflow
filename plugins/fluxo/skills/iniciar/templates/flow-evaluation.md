@@ -7,7 +7,7 @@ Preencher ao final da demanda, para decidir o que manter ou ajustar no fluxo com
 - **Preenchido por / data:**
 
 ## Tempos
-Do `tempos.md` da demanda, em minutos. "Agentes" é a soma dos intervalos entre início e fim de cada subagente; "Espera do usuário" é a soma dos intervalos entre a pergunta ou o resumo e a resposta ou aprovação.
+Do `tempos.md` da demanda (gravado pelo hook do plugin), em minutos. "Agentes" é a soma dos intervalos entre início e fim de cada subagente; "Espera do usuário" é a soma dos intervalos entre a pergunta ou o resumo e a resposta ou aprovação.
 
 | Fase | Agentes | Sessão | Espera do usuário | Total |
 |---|---|---|---|---|
@@ -49,12 +49,9 @@ Apareceram depois do merge, ou foram achados pelo usuário depois do veredito `a
 
 | Agente | Modelo | Execuções | Tokens |
 |---|---|---|---|
-| `architect` | `opus` | | |
+| `architect` | `opus` ou `sonnet` | | |
 | `developer` | `sonnet` | | |
-| `reviewer` | `opus` | | |
-| `pr-review-toolkit:code-reviewer` | `opus` | | |
-| `pr-review-toolkit:pr-test-analyzer` | Herda da sessão | | |
-| `pr-review-toolkit:silent-failure-hunter` | Herda da sessão | | |
+| `reviewer` | `opus` ou `sonnet` | | |
 | Sessão principal | | | |
 
 ## Intervenções manuais

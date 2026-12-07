@@ -43,7 +43,7 @@ Os nomes são o `client_id` no realm `liane` e o prefixo dos groups (`/apps/<cli
   .gitignore  .gitattributes  .editorconfig
   .claude/
     fluxo.json                   configuração do fluxo
-    settings.json                marketplace liane e plugins fluxo e pr-review-toolkit
+    settings.json                marketplace liane e plugin fluxo
   apps/
     {{backend}}/README.md        stack, comandos, autenticação (se houver backend)
     {{frontend}}/README.md       stack, comandos, login, design system (se houver frontend)
@@ -88,7 +88,7 @@ No `ci.yml`, um backend Node.js usa uma cópia do job `web` apontando para `apps
 ## 4. Arquivos
 - **`README.md`**, **`CLAUDE.md`**, **`docs/deploy/DEPLOY.md`**, **`apps/*/README.md`**: dos modelos em `templates/`, preenchidos.
 - **`.claude/fluxo.json`**: `{ "branchPrincipal": "{{branch}}", "pastaDemandas": "docs/demandas", "kanban": "docs/demandas/README.md", "pastaHandoff": "docs/handoff", "pastaWorktrees": ".claude/worktrees", "regras": ["CLAUDE.md"], "apps": { "{{backend}}": "apps/{{backend}}", "{{frontend}}": "apps/{{frontend}}" } }` (em `apps`, só as que existirem; o nome é o prefixo da tag `<app>-vX.Y.Z` do `publish.yml`). Se o backend for .NET, acrescente `"reviewerComandos": { "dotnet": ["build", "test"] }`; se o frontend usar pnpm, `"reviewerComandos": { "pnpm": ["test", "lint", "build"] }` (junte os dois quando houver ambos). Não libere subcomandos que rodam qualquer programa, como `pnpm exec`, `pnpm dlx` ou `poetry run`.
-- **`.claude/settings.json`**: o mesmo do `/fluxo:iniciar` (marketplace `liane`, `fluxo@liane` e `pr-review-toolkit@claude-plugins-official`).
+- **`.claude/settings.json`**: o mesmo do `/fluxo:iniciar` (marketplace `liane` e `fluxo@liane`).
 - **`docs/demandas/_template/`**: copie os modelos de `../iniciar/templates/`.
 - **`docs/demandas/README.md`**: kanban de `templates/kanban.md`, com a **001 no backlog** ("Esqueleto das aplicações": `{{esqueleto}}`, login pelo Keycloak e layout com o design system).
 - **`docs/releases/pendentes/README.md`**: uma frase: cada PR deixa aqui a nota de implantação, e o `/fluxo:publicar` junta as notas no runbook da publicação.
