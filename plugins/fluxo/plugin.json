@@ -1,0 +1,15 @@
+{
+  "name": "fluxo",
+  "displayName": "Fluxo Liane",
+  "version": "1.11.0",
+  "description": "Fluxo orquestrado de demandas da Liane Alimentos: Arquiteto (US, Spec, Tasks ou diagnóstico de correção), Developer com testes primeiro e Reviewer contra os CA-N.",
+  "author": {
+    "name": "Liane Alimentos"
+  },
+  "repository": "https://github.com/liane-alimentos/claude-workflow",
+  "suggestedPrompts": [
+    "Quero iniciar uma nova demanda pelo fluxo neste repositório",
+    "Prepare este repositório para o fluxo orquestrado (/fluxo:iniciar)",
+    "Monte o runbook e proponha as versões para publicação (/fluxo:publicar)"
+  ]
+}

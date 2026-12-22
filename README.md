@@ -39,6 +39,21 @@ claude plugin install demanda@liane
 
 Nos repositórios que já adotaram o fluxo, o `.claude/settings.json` declara o marketplace e habilita os plugins; quem abrir o repositório é convidado a instalar.
 
+### Usar também no Antigravity
+O plugin `fluxo` é híbrido: `plugins/fluxo/` traz o manifesto `plugin.json` e `rules/AGENTS.md` compatíveis com o Antigravity, compartilhando as mesmas skills, templates e personas com o Claude Code. Para ativar na máquina (Windows, PowerShell — sem duplicar arquivos):
+
+```powershell
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.gemini\config\plugins\fluxo" -Target "C:\projetos\liane\claude-workflow\plugins\fluxo"
+```
+
+No macOS/Linux:
+
+```bash
+ln -s /caminho/para/claude-workflow/plugins/fluxo ~/.gemini/config/plugins/fluxo
+```
+
+*(Os painéis `/worktrees` e `/demanda` usam a API de UI exclusiva do Claude Code.)*
+
 ## Configuração por projeto
 Cada repositório tem um `.claude/fluxo.json` com o que foge do padrão (branch principal, pasta de demandas, kanban, handoff, arquivos de regras). Campos e padrões em [`skills/orquestrar/SKILL.md`](plugins/fluxo/skills/orquestrar/SKILL.md).
 
@@ -47,6 +62,7 @@ Cada repositório tem um `.claude/fluxo.json` com o que foge do padrão (branch 
 - Mudou o plugin? Suba a `version` em `plugins/fluxo/.claude-plugin/plugin.json`, abra PR e, depois do merge, rode `claude plugin marketplace update liane` nas máquinas.
 
 ## Changelog
+- **1.11.0** — Suporte híbrido ao **Antigravity**: adicionados `plugins/fluxo/plugin.json` e `plugins/fluxo/rules/AGENTS.md` compartilhando as mesmas skills, templates e personas (`architect`, `developer`, `reviewer`) com o Claude Code. Documentação de instalação via junction/symlink no README.
 - **1.10.0** — Menos tempo por demanda e menos tentativas na guarda. **Sem `tempos.mjs`:** removido o hook de registro de tempo (4 eventos a menos subindo Node + Git). **Guarda mais rápida e didática:** `guard-agent.mjs` evita `git rev-parse` redundantes dentro do mesmo checkout (~2,4× mais rápido nos testes no Windows) e inclui alternativas prontas nas mensagens de negação; os três agentes ganharam uma linha com os padrões aceitos de primeira. **Reuso seletivo de subagentes:** `architect` (em `opus`) pode ser retomado entre `US → Spec → Tasks` da mesma demanda e `developer` em ajustes curtos/rodada 1 enquanto o contexto estiver leve; `reviewer` (em `opus`) segue novo por rodada. **Template `flow-evaluation.md`** limpo (sem referências antigas a `plugin` e `tempos.md`).
 - **1.9.0** — Menos tokens, a partir da medição de uma semana do credito-gov (1,17 bilhão de tokens processados, 97% de releitura de contexto). **`tempos.md` por hook:** o plugin grava início e fim de cada subagente, mensagens do usuário e fins de turno, sem passar pela sessão (na 052, anotar à mão custou um terço da sessão). **Agente novo por rodada:** Developer e Reviewer não são mais retomados entre rodadas (um Developer retomado chegou a 700 mil tokens por chamada). **Revisão só pelo `fluxo:reviewer`:** ele ganhou as checagens de defeitos de código e o `pr-review-toolkit` sai do fluxo (os agentes dele começavam com ~60 mil tokens, contra ~15 mil). **Sonnet** para Arquiteto e Reviewer na funcionalidade pequena e na correção. **Rodadas de tela** (só visual) sem Reviewer, com uma revisão do acumulado antes do PR, e decisão visual sem mockup vira pergunta com duas opções. **Sessão leve:** a sessão da demanda não lê código nem diff, não verifica o agente periodicamente e sugere `/compact`; a coordenação encerra depois de abrir a sessão filha. Agentes leem só as seções relevantes de arquivos de regras longos. Repositórios que já usam o fluxo: rodem `/fluxo:iniciar` para atualizar o `flow-evaluation.md` e tirar o `pr-review-toolkit` do `.claude/settings.json`.
 - **1.8.0** e **demanda 0.2.1** — Menos teste e andamento visível. Cada task passa a ser uma parte do comportamento com o seu teste (escrito antes e falhando, dentro da própria task), em vez de um bloco só de testes seguido da implementação; a última task é o fechamento. O Developer marca ☑ na coluna Status no mesmo commit da task. **O que testar:** teste automatizado só onde há regra de negócio (cálculo, validação, permissão, persistência, contrato, bug antigo); tela que só mostra dados tem no máximo um teste de estrutura da página e a checagem de CSS, e o resto se confere na tela. O Reviewer só reprova CA-N de regra de negócio sem teste. O painel `/demanda` lê só a tabela de tasks e não conta mais outra tabela do arquivo (ex.: a cobertura CA-N) como task. Repositórios que já usam o fluxo: rodem `/fluxo:iniciar` para atualizar os templates `tasks.md`, `spec.md` e `us.md` e a regra de testes no arquivo de regras.
