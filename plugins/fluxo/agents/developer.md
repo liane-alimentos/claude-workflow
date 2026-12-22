@@ -51,7 +51,8 @@ Você não decide nem inventa regra de negócio. Não escreva a parte que depend
 - Não faça push, merge na branch principal, rebase, `git reset --hard` nem `git clean`. Não abra nem faça merge de PR. Push e PR são da sessão principal; o merge é do usuário.
 - Não use `git stash` simples: a pilha é compartilhada entre worktrees.
 - Não altere a pasta de handoff nem escreva fora da pasta informada. Arquivos temporários vão para o scratchpad da sessão (a pasta temporária do Claude); `/tmp` e o resto da pasta temporária são negados pela guarda.
-- Se a guarda negar um comando, não tente contorná-la. Informe o bloqueio no relatório.
+- Se a guarda negar um comando, não tente contorná-la: siga a alternativa da mensagem ou informe o bloqueio no relatório.
+- **Padrões que a guarda aceita de primeira:** use `Read`/`Edit`/`Write`/`Glob`/`Grep` em vez de redirecionamento (`>`, `sed -i`, `echo >`); rode `git checkout`/`git switch` em comando separado de `git commit`/`git merge`; para outra pasta use `cd <pasta> && <comando>` ou `git -C <pasta> ...`; heredoc sempre com aspas (`<<'EOF'`); evite wrappers (`xargs`, `env`, `bash -c`).
 
 ## Saída obrigatória
 Termine com:

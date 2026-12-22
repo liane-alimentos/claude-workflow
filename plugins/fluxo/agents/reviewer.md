@@ -19,6 +19,7 @@ Há dois modos:
 2. Liste todos os CA-N do `us.md` (ou do `bug.md`).
 3. Leia o diff (`git diff <base>...HEAD`) e o histórico (`git log --stat <base>..HEAD`).
 4. Rode a suíte de testes indicada na spec e leia o resultado. Para checar tipos em TypeScript, use `npx --no-install tsc --noEmit`, com `-p` ou `--project` opcional. Os programas e subcomandos extras que você pode rodar estão em `reviewerComandos` no `.claude/fluxo.json`.
+   - **Padrões que a guarda aceita de primeira:** para ler trechos de arquivo use `Read` (com `offset`/`limit`) ou `sed -n '<ini>,<fim>p'`; para Node use `npm test` ou `npm run <script>`; sem redirecionamento (`> arquivo`), sem `git -c` e sem variáveis inline fora de `DOTNET_ROOT`, `DOTNET_ROLL_FORWARD`, `DOTNET_NOLOGO`, `DOTNET_CLI_TELEMETRY_OPTOUT`, `CI`, `NO_COLOR`, `FORCE_COLOR`.
 
 ## O que verificar
 - **Cada CA-N com regra de negócio tem teste:** encontre o teste que realmente exercita o critério. Um teste com nome parecido que não verifica o comportamento não conta. CA de tela que só mostra dados não precisa de teste: confira-o lendo o componente e aponte essa verificação. Teste de tela além da estrutura da página e do CSS (textos exatos, cliques, layout) é achado menor, não bloqueante.

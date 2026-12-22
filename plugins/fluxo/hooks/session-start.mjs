@@ -22,14 +22,14 @@ function contextFor(branch) {
     return [
       `Fluxo orquestrado (plugin fluxo): você é a sessão da demanda ${match[2]} (branch ${branch}), uma correção.`,
       'Antes de agir, carregue /fluxo:orquestrar (seção "Tipos de demanda") e siga as etapas da correção a partir do status no bug.md e no kanban.',
-      'Você só orquestra e mantém o contexto leve (não lê código nem diff; o tempos.md é gravado por hook): o diagnóstico (bug.md) vai para fluxo:architect, a correção para fluxo:developer e a revisão para fluxo:reviewer, todos como subagentes nesta pasta (architect e reviewer com model sonnet na correção); a aprovação do diagnóstico é do usuário, nesta sessão, salvo correção trivial confirmada na triagem.',
+      'Você só orquestra e mantém o contexto leve (não lê código nem diff): o diagnóstico (bug.md) vai para fluxo:architect, a correção para fluxo:developer e a revisão para fluxo:reviewer, todos como subagentes nesta pasta (architect e reviewer com model sonnet na correção); a aprovação do diagnóstico é do usuário, nesta sessão, salvo correção trivial confirmada na triagem.',
     ].join(' ');
   }
   if (match) {
     return [
       `Fluxo orquestrado (plugin fluxo): você é a sessão da demanda ${match[2]} (branch ${branch}).`,
       'Antes de agir, carregue /fluxo:orquestrar e siga as etapas a partir do status e do tipo (funcionalidade ou pequena) no us.md e no kanban.',
-      'Você só orquestra e mantém o contexto leve (não lê código nem diff; o tempos.md é gravado por hook): US, Spec e Tasks vão para fluxo:architect, a implementação para fluxo:developer e a revisão para fluxo:reviewer, todos como subagentes nesta pasta (architect e reviewer com model sonnet na funcionalidade pequena); as aprovações são do usuário, nesta sessão.',
+      'Você só orquestra e mantém o contexto leve (não lê código nem diff): US, Spec e Tasks vão para fluxo:architect, a implementação para fluxo:developer e a revisão para fluxo:reviewer, todos como subagentes nesta pasta (architect e reviewer com model sonnet na funcionalidade pequena); as aprovações são do usuário, nesta sessão.',
     ].join(' ');
   }
   return [

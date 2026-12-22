@@ -7,7 +7,7 @@ Preencher ao final da demanda, para decidir o que manter ou ajustar no fluxo com
 - **Preenchido por / data:**
 
 ## Tempos
-Do `tempos.md` da demanda (gravado pelo hook do plugin), em minutos. "Agentes" é a soma dos intervalos entre início e fim de cada subagente; "Espera do usuário" é a soma dos intervalos entre a pergunta ou o resumo e a resposta ou aprovação.
+Estimativa por fase (opcional, em minutos). "Agentes" é a soma dos intervalos de execução dos subagentes; "Espera do usuário" é o tempo aguardando resposta ou aprovação.
 
 | Fase | Agentes | Sessão | Espera do usuário | Total |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Rodadas entre Developer e Reviewer, contadas pela sessão principal. O limite é
 ## Defeitos encontrados
 Um defeito por linha, antes do merge.
 
-| Defeito | Origem (Reviewer, plugin ou usuário) | Severidade | Arquivo | Corrigido? |
+| Defeito | Origem (Reviewer ou usuário) | Severidade | Arquivo | Corrigido? |
 |---|---|---|---|---|
 | | | | | |
 
@@ -77,4 +77,3 @@ O que o usuário ou a sessão principal precisou fazer fora do fluxo.
 - **Manter:**
 - **Ajustar:**
 - **Modelos:** manter Arquiteto `opus`, Developer `sonnet` e Reviewer `opus`, ou trocar? Por quê?
-- **Plugin:** cada agente do plugin compensou o custo?

@@ -381,9 +381,9 @@ function stripPrefixes(tokens, agent) {
       if (rest.length && RESERVED_WORDS.has(rest[0].toLowerCase())) {
         rest = rest.slice(1);
       } else if (rest.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rest[0])) {
-        if (/^GIT_/i.test(rest[0])) throw new Denied('variáveis GIT_* não são permitidas.');
+        if (/^GIT_/i.test(rest[0])) throw new Denied('variáveis GIT_* não são permitidas. Use o comando git direto, sem prefixo GIT_*.');
         if (agent === 'reviewer' && !isHarmlessAssignment(rest[0])) {
-          throw new Denied(`o Reviewer só define antes do comando as variáveis ${[...REVIEWER_SAFE_VARIABLES].join(', ')}, com valor simples.`);
+          throw new Denied(`o Reviewer só define antes do comando as variáveis ${[...REVIEWER_SAFE_VARIABLES].join(', ')}, com valor simples. Use o comando direto sem essa variável.`);
         }
         rest = rest.slice(1);
       } else if (rest.length > 1 && /^\$[A-Za-z_]\w*$/.test(rest[0]) && rest[1] === '=') {
@@ -496,7 +496,7 @@ function checkGh(agent, args) {
     }
     return;
   }
-  if (group === 'pr' && ['create', 'new', 'merge'].includes(action)) throw new Denied(`gh pr ${action} é da sessão principal e do usuário.`);
+  if (group === 'pr' && ['create', 'new', 'merge'].includes(action)) throw new Denied(`gh pr ${action} é da sessão principal e do usuário. Encerre o relatório informando que o PR está pronto para a sessão principal.`);
 }
 
 function checkGitBranchListing(args) {
@@ -578,7 +578,7 @@ function checkGit(agent, args, state, projectDir) {
   const { directory, subcommand, rest } = parsed;
 
   if (subcommand === 'push' || subcommand === 'send-pack' || (subcommand === 'subtree' && rest.includes('push'))) {
-    throw new Denied('git push é da sessão principal.');
+    throw new Denied('git push é da sessão principal. Deixe tudo commitado localmente e informe a sessão principal para fazer o push.');
   }
   if (rest.some((arg) => /^(--out|--ext-diff|--open|-O)/.test(arg))) throw new Denied('opção do git que grava arquivo ou executa programa.');
   if (agent !== 'reviewer' && !GIT_PURE_READS.includes(subcommand)) {
@@ -631,31 +631,31 @@ function isClaudeTemp(absolute) {
 }
 
 function checkWritePath(agent, target, cwd, projectDir, destructive = false) {
-  if (agent === 'reviewer') throw new Denied('o Reviewer não escreve arquivos.');
+  if (agent === 'reviewer') throw new Denied('o Reviewer não escreve arquivos. Use Read/Glob/Grep e reporte os achados apenas na saída.');
   const native = toNativePath(target);
-  if (!cwd && !isAbsolute(native)) throw new Denied(`a pasta atual do comando não é conhecida; negado: ${target}.`);
+  if (!cwd && !isAbsolute(native)) throw new Denied(`a pasta atual do comando não é conhecida; negado: ${target}. Use caminho absoluto ou cd <pasta> && <comando>.`);
   const absolute = canonical(resolve(cwd ?? '', native));
   if (isClaudeTemp(absolute)) return;
   const project = canonical(resolve(projectDir));
   if (agent === 'architect') {
     if (!isInside(join(project, ...CONFIG.pastaDemandas.split(/[/\\]/)), absolute)) {
-      throw new Denied(`o Arquiteto só escreve em ${CONFIG.pastaDemandas}/; negado: ${target}.`);
+      throw new Denied(`o Arquiteto só escreve em ${CONFIG.pastaDemandas}/; negado: ${target}. Use Write/Edit dentro de ${CONFIG.pastaDemandas}/ ou no scratchpad da sessão.`);
     }
     return;
   }
-  if (!isInside(project, absolute)) throw new Denied(`o Developer só escreve na pasta da demanda; negado: ${target}.`);
+  if (!isInside(project, absolute)) throw new Denied(`o Developer só escreve na pasta da demanda; negado: ${target}. Use Write/Edit dentro de ${project} ou no scratchpad da sessão.`);
   const handoff = join(project, ...CONFIG.pastaHandoff.split(/[/\\]/));
-  if (isInside(handoff, absolute) || (destructive && isInside(absolute, handoff))) throw new Denied(`${CONFIG.pastaHandoff}/ é somente leitura para o Developer.`);
+  if (isInside(handoff, absolute) || (destructive && isInside(absolute, handoff))) throw new Denied(`${CONFIG.pastaHandoff}/ é somente leitura para o Developer. Registre observações na saída final para a sessão principal.`);
 }
 
 // Destino vindo de um comando de shell: pode ter til, variável ou curinga, que o Edit e o Write não têm.
 function checkShellTarget(agent, target, cwd, projectDir, destructive) {
-  if (agent === 'reviewer') throw new Denied('o Reviewer não escreve arquivos.');
-  if (target.startsWith('~')) throw new Denied(`destino com ~ não é permitido: ${target}.`);
+  if (agent === 'reviewer') throw new Denied('o Reviewer não escreve arquivos. Use Read/Glob/Grep e reporte os achados apenas na saída.');
+  if (target.startsWith('~')) throw new Denied(`destino com ~ não é permitido: ${target}. Use caminho literal relativo ao projeto ou a ferramenta Write/Edit.`);
   // A variável da pasta temporária no início do destino é conhecida; as demais seguem negadas.
   const temp = /^(?:\$(?:env:)?(?:TMPDIR|TEMP|TMP)|\$\{(?:env:)?(?:TMPDIR|TEMP|TMP)\})(?=[/\\]|$)/i.exec(target);
   if (temp) target = tmpdir() + target.slice(temp[0].length);
-  if (/[$%{}]/.test(target)) throw new Denied(`destino calculado pelo shell não é permitido: ${target}.`);
+  if (/[$%{}]/.test(target)) throw new Denied(`destino calculado pelo shell não é permitido: ${target}. Use caminho literal ou a ferramenta Write/Edit.`);
   const glob = target.search(/[*?[]/);
   if (glob === -1) {
     checkWritePath(agent, target, cwd, projectDir, destructive);
@@ -718,7 +718,7 @@ function checkReviewerArguments(program, args) {
     checkNoOutputOptions(program, args);
     return;
   }
-  if (program === 'npm' && args[0] !== 'test' && args[0] !== 'run') throw new Denied(`o Reviewer só usa npm test e npm run; npm ${args[0] ?? ''} não está liberado.`);
+  if (program === 'npm' && args[0] !== 'test' && args[0] !== 'run') throw new Denied(`o Reviewer só usa npm test e npm run; npm ${args[0] ?? ''} não está liberado. Use npm test ou npm run <script>.`);
   if (program === 'npx') {
     // Só a checagem de tipos. Sem --no-install, o npx baixaria e executaria um pacote da internet.
     const [flag, tool, noEmit, option, project, ...rest] = args;
@@ -732,7 +732,7 @@ function checkReviewerArguments(program, args) {
   if (program === 'sed') {
     const [script] = args.filter((arg) => !arg.startsWith('-'));
     const address = String.raw`(\d+|\$|\/[^/]*\/)`;
-    if (!new RegExp(`^(${address}(,${address})?)?p$`).test(script ?? '')) throw new Denied('o Reviewer só usa sed -n com endereço e p.');
+    if (!new RegExp(`^(${address}(,${address})?)?p$`).test(script ?? '')) throw new Denied("o Reviewer só usa sed -n com endereço e p. Use a ferramenta Read com offset/limit, ou sed -n '<ini>,<fim>p' <arquivo>.");
   }
   if (program === 'uniq' && args.filter((arg) => !arg.startsWith('-')).length > 1) throw new Denied('uniq com dois arquivos grava no segundo.');
   if (program === 'rg' && args.some((arg) => arg.startsWith('--pre'))) throw new Denied('rg --pre executa um programa.');
@@ -762,7 +762,7 @@ function checkSegment(agent, rawTokens, state, projectDir, isKnownDirectoryChang
   const args = words.slice(1);
 
   if (/^git-/.test(program)) throw new Denied(`${program} executa o Git sem passar pelas regras; use git.`);
-  if (agent === 'reviewer' && !REVIEWER_PROGRAMS.has(program) && !REVIEWER_EXTRAS.has(program)) throw new Denied(`o Reviewer só lê; ${program} não está liberado.`);
+  if (agent === 'reviewer' && !REVIEWER_PROGRAMS.has(program) && !REVIEWER_EXTRAS.has(program)) throw new Denied(`o Reviewer só lê; ${program} não está liberado. Use Read/Glob/Grep, git diff/log/status, npm test/run, npx --no-install tsc --noEmit ou um comando em reviewerComandos.`);
   if (agent === 'reviewer') checkReviewerArguments(program, args);
   if (OPAQUE_EXECUTORS.has(program)) throw new Denied(`${program} executa algo que a guarda não consegue ler.`);
   if ((program === 'export' || program === 'declare' || program === 'typeset' || program === 'set') && args.some((arg) => /^GIT_/i.test(arg))) {
@@ -855,11 +855,27 @@ function samePath(a, b) {
   return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
+function hasNestedGitDir(project, current) {
+  let dir = current;
+  while (!samePath(dir, project)) {
+    if (existsSync(join(dir, '.git'))) return true;
+    const parent = dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+  }
+  return false;
+}
+
 // Raiz efetiva do projeto. Numa sessão em git worktree, o CLAUDE_PROJECT_DIR é o checkout principal e o cwd é o worktree.
 // Vale o worktree do cwd só se ele for do mesmo repositório (mesmo --git-common-dir); em qualquer dúvida, fica o CLAUDE_PROJECT_DIR.
 function effectiveProjectDir(projectDir, cwd) {
   if (typeof cwd !== 'string' || !cwd) return projectDir;
   try {
+    const projectAbs = canonical(resolve(projectDir));
+    const currentAbs = canonical(resolve(cwd));
+    // Caminho rápido: mesmo diretório ou subpasta sem um .git próprio evita 2 spawns de git.exe por ferramenta.
+    if (samePath(projectAbs, currentAbs)) return projectDir;
+    if (isInside(projectAbs, currentAbs) && !hasNestedGitDir(projectAbs, currentAbs)) return projectDir;
     const revParse = (dir) => {
       const lines = execFileSync('git', ['rev-parse', '--show-toplevel', '--git-common-dir'], {
         cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000,

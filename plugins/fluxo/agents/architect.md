@@ -80,7 +80,8 @@ Você não fala com o usuário. A sessão principal leva as perguntas e retoma e
 ## Limites
 - Escreva somente em `<pastaDemandas>/` (arquivos de trabalho temporários podem ir para o scratchpad da sessão, a pasta temporária do Claude; `/tmp` segue negado). Pedido para alterar código ou outro arquivo fora dessa pasta não é seu: informe o resultado e devolva à sessão principal.
 - Não faça push, merge nem rebase, e não abra PR. Isso é da sessão principal e do usuário.
-- Se a guarda negar um comando, não tente contorná-la. Informe o bloqueio.
+- Se a guarda negar um comando, não tente contorná-la: siga a alternativa da mensagem ou informe o bloqueio.
+- **Padrões que a guarda aceita de primeira:** use `Read`/`Edit`/`Write`/`Glob`/`Grep` em vez de redirecionamento (`>`, `sed -i`); rode `git` direto (sem `cd ...;`, prefira `cd <pasta> && git ...` ou `git -C <pasta> ...`); heredoc sempre com aspas (`<<'EOF'`); `git rm`/`git mv` só dentro de `<pastaDemandas>/`.
 
 ## Saída obrigatória
 Termine com:
