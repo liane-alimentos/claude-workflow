@@ -40,11 +40,13 @@ claude plugin install demanda@liane
 Nos repositórios que já adotaram o fluxo, o `.claude/settings.json` declara o marketplace e habilita os plugins; quem abrir o repositório é convidado a instalar.
 
 ### Usar também no Antigravity
-O plugin `fluxo` é híbrido: `plugins/fluxo/` traz o manifesto `plugin.json` e `rules/AGENTS.md` compatíveis com o Antigravity, compartilhando as mesmas skills, templates e personas com o Claude Code. Para ativar na máquina (Windows, PowerShell — sem duplicar arquivos):
+O plugin `fluxo` é híbrido: `plugins/fluxo/` traz o manifesto `plugin.json` e `rules/AGENTS.md` compatíveis com o Antigravity, compartilhando as mesmas skills, templates e personas com o Claude Code. Para ativar na máquina (Windows, PowerShell — use cópia real, pois o loader do Antigravity ignora *Junction*/*ReparsePoint*):
 
 ```powershell
-New-Item -ItemType Junction -Path "$env:USERPROFILE\.gemini\config\plugins\fluxo" -Target "C:\projetos\liane\claude-workflow\plugins\fluxo"
+Copy-Item -Path "C:\projetos\liane\claude-workflow\plugins\fluxo" -Destination "$env:USERPROFILE\.gemini\config\plugins\fluxo" -Recurse -Force
 ```
+
+*(Após um `git pull`, rode o mesmo comando para atualizar a cópia global.)*
 
 No macOS/Linux:
 
