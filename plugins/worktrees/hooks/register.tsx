@@ -2,14 +2,12 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { ScanInfo, Wt, WtSession, WtStatus } from '../types'
+import { ACTIVE_HOURS, HOUR, ago, classify, isBulk, splitChanges } from './classify'
+import type { Changes } from './classify'
 
 // ---- Ajustes ---------------------------------------------------------------
 /** Padrão das pastas varridas; a opção `raizes` do plugin substitui. */
 const DEFAULT_ROOTS = 'C:/projetos/liane'
-/** Sessão com atividade há menos que isso: worktree em uso, nunca removível. */
-const ACTIVE_HOURS = 3
-/** Sem PR e tudo enviado: só vira "parada" (removível) depois desse tempo. */
-const STALE_DAYS = 7
 /** Tamanho em disco recalculado depois desse tempo. */
 const SIZE_TTL_HOURS = 12
 const RESCAN_MINUTES = 30
@@ -18,7 +16,7 @@ const DU = 'C:/Program Files/Git/usr/bin/du.exe'
 
 const PANE = 'worktrees'
 const rows = atom({ plugin: 'worktrees', key: 'rows' } as const, [] as Wt[], {
-  shape: 'rows-4',
+  shape: 'rows-5',
 })
 const scanInfo = atom({ plugin: 'worktrees', key: 'scan' } as const, {
   isScanning: false,
@@ -36,15 +34,13 @@ const filter = atom(
 )
 const busy = atom({ plugin: 'worktrees', key: 'busy' } as const, null as string | null)
 
-const HOUR = 3600_000
-const DAY = 24 * HOUR
-
 const LABEL: Record<WtStatus, string> = {
   'em-uso': 'em uso',
   alteracoes: 'alterações',
   'nao-enviado': 'não enviado',
   'pr-aberto': 'PR aberto',
   recente: 'recente',
+  contem: 'contém outra',
   concluida: 'concluída',
   'pr-fechado': 'PR fechado',
   parada: 'parada',
@@ -63,6 +59,7 @@ const CAT_OF: Record<WtStatus, Cat> = {
   'nao-enviado': 'pendente',
   'pr-aberto': 'aguardando',
   recente: 'aguardando',
+  contem: 'aguardando',
   concluida: 'livre',
   'pr-fechado': 'livre',
   parada: 'livre',
@@ -108,14 +105,6 @@ async function pool<T>(items: T[], size: number, fn: (item: T) => Promise<void>)
   await Promise.all(workers)
 }
 
-function ago(ms: number | null, now: number) {
-  if (ms === null) return 'nunca'
-  const d = now - ms
-  if (d < HOUR) return `${Math.max(1, Math.round(d / 60_000))} min`
-  if (d < DAY) return `${Math.round(d / HOUR)} h`
-  return `${Math.round(d / DAY)} d`
-}
-
 function size(mb: number | null, isEstimate = false): string {
   if (mb === null) return '…'
   if (isEstimate) return `~${size(mb)}`
@@ -138,27 +127,6 @@ function parseWorktrees(text: string): Entry[] {
   return out
 }
 
-function classify(w: Omit<Wt, 'status' | 'reason' | 'isRemovable'>, now: number): Pick<Wt, 'status' | 'reason' | 'isRemovable'> {
-  const last = Math.max(w.lastSessionMs ?? 0, w.lastCommitMs ?? 0)
-  if (w.lastSessionMs !== null && now - w.lastSessionMs < ACTIVE_HOURS * HOUR)
-    return { status: 'em-uso', reason: `sessão ativa há ${ago(w.lastSessionMs, now)}`, isRemovable: false }
-  if (w.dirty > 0)
-    return { status: 'alteracoes', reason: `${w.dirty} arquivo(s) sem commit`, isRemovable: false }
-  if (w.lostCommits > 0)
-    return { status: 'nao-enviado', reason: `${w.lostCommits} commit(s) só nesta máquina`, isRemovable: false }
-  if (w.pr?.state === 'MERGED')
-    return { status: 'concluida', reason: `PR #${w.pr.number} merged`, isRemovable: true }
-  if (w.pr?.state === 'CLOSED')
-    return { status: 'pr-fechado', reason: `PR #${w.pr.number} fechado sem merge`, isRemovable: true }
-  if (w.pr?.state === 'OPEN')
-    return { status: 'pr-aberto', reason: `PR #${w.pr.number} aberto`, isRemovable: false }
-  if (w.isInBase)
-    return { status: 'concluida', reason: `tudo já está em ${w.base}`, isRemovable: true }
-  if (now - last > STALE_DAYS * DAY)
-    return { status: 'parada', reason: `tudo enviado, sem PR, parada há ${ago(last, now)}`, isRemovable: true }
-  return { status: 'recente', reason: `sem PR, mexida há ${ago(last, now)}`, isRemovable: false }
-}
-
 export const register: Register = (on, options) => {
   const ROOTS = String(options.raizes ?? DEFAULT_ROOTS)
     .split(';')
@@ -173,6 +141,15 @@ export const register: Register = (on, options) => {
       } catch (err) {
         return { exitCode: -1, stdout: '', stderr: String(err), isStdoutTruncated: false, isStderrTruncated: false }
       }
+    }
+
+    /** Alterações sem commit, ou null se o git não respondeu por inteiro. */
+    async function changesOf(path: string): Promise<Changes | null> {
+      const st = await git(path, ['status', '--porcelain', '-z', '-uall', '--no-renames'])
+      if (st.exitCode !== 0 || st.isStdoutTruncated) return null
+      if (!st.stdout) return { work: [], flow: [], eol: [] }
+      const ns = await git(path, ['diff', 'HEAD', '--ignore-cr-at-eol', '--no-renames', '--numstat', '-z'])
+      return splitChanges(st.stdout, ns.exitCode === 0 && !ns.isStdoutTruncated ? ns.stdout : null)
     }
 
     async function lastSession(projectsDir: string, path: string) {
@@ -321,8 +298,8 @@ export const register: Register = (on, options) => {
         done = 0
         await pool(items, 6, async it => {
           const exists = await $.fs.exists(it.path)
-          const status = exists ? await git(it.path, ['status', '--porcelain']) : { exitCode: 1, stdout: '' }
-          const dirty = status.stdout.split(/\r?\n/).filter(Boolean).length
+          // Sem resposta do git, conta como alterada: na dúvida, não remove.
+          const changes: Changes = (exists ? await changesOf(it.path) : null) ?? { work: ['?'], flow: [], eol: [] }
           const unpushed = exists ? await git(it.path, ['rev-list', 'HEAD', '--not', '--remotes']) : { stdout: '' }
           const pr = it.branch ? it.prs.get(it.branch) ?? null : null
           // Commits fora dos remotos que o PR merged já levou (squash/branch apagada) não contam.
@@ -339,7 +316,9 @@ export const register: Register = (on, options) => {
             repoName: baseName(it.repo),
             name: baseName(it.path),
             branch: it.branch,
-            dirty: exists ? dirty : 0,
+            dirty: exists ? changes.work.length : 0,
+            flowFiles: changes.flow,
+            nested: items.filter(o => key(o.path).startsWith(`${key(it.path)}/`)).map(o => baseName(o.path)),
             lostCommits,
             pr: pr ? { number: pr.number, state: pr.state } : null,
             isInBase: inBase,
@@ -373,6 +352,8 @@ export const register: Register = (on, options) => {
             name: baseName(c),
             branch: null,
             dirty: 0,
+            flowFiles: [],
+            nested: [],
             lostCommits: 0,
             pr: null,
             isInBase: false,
@@ -455,7 +436,7 @@ export const register: Register = (on, options) => {
 
     async function refreshStatus() {
       const list = await read($, rows)
-      const rem = list.filter(w => w.isRemovable)
+      const rem = list.filter(isBulk)
       const mb = rem.reduce((s, w) => s + (w.sizeMb ?? 0), 0)
       $.ui.status(rem.length ? `worktrees: ${rem.length} removíveis · ${size(mb, rem.some(w => w.isSizeEstimated))}` : undefined)
     }
@@ -467,8 +448,21 @@ export const register: Register = (on, options) => {
       try {
         const registered = w.branch !== null || w.base !== ''
         if (registered) {
-          const r = await git(w.repo, ['worktree', 'remove', w.path], 600_000)
-          if (r.exitCode !== 0) error = r.stderr.trim() || r.stdout.trim()
+          // A varredura pode ter até 30 min: reconfere antes de apagar.
+          const exists = await $.fs.exists(w.path)
+          const now = exists ? await changesOf(w.path) : { work: [], flow: [], eol: [] }
+          const reg = await git(w.repo, ['worktree', 'list', '--porcelain'])
+          const inner = parseWorktrees(reg.stdout).filter(e => key(e.path).startsWith(`${key(w.path)}/`))
+          if (!now || reg.exitCode !== 0) error = 'o git não respondeu; nada foi apagado'
+          else if (inner.length > 0) error = `contém a worktree ${inner.map(e => baseName(e.path)).join(', ')}`
+          else if (now.work.length > 0) error = `${now.work.length} arquivo(s) sem commit desde a varredura`
+          else if (now.flow.some(f => !w.flowFiles.includes(f))) error = 'surgiu um tempos.md sem commit desde a varredura'
+          else {
+            // --force só quando o que sobra é fim de linha ou o tempos.md já avisado.
+            const force = now.flow.length + now.eol.length > 0 ? ['--force'] : []
+            const r = await git(w.repo, ['worktree', 'remove', ...force, w.path], 600_000)
+            if (r.exitCode !== 0) error = r.stderr.trim() || r.stdout.trim()
+          }
           if (!error && w.branch && (w.pr?.state === 'MERGED' || w.isInBase)) {
             await git(w.repo, ['branch', '-D', w.branch])
           }
@@ -494,9 +488,9 @@ export const register: Register = (on, options) => {
     }
 
     async function removeAll() {
-      const list = (await read($, rows)).filter(w => w.isRemovable)
+      const list = (await read($, rows)).filter(isBulk)
       for (const w of list) await remove(w)
-      const left = (await read($, rows)).filter(w => w.isRemovable).length
+      const left = (await read($, rows)).filter(isBulk).length
       await update($, scanInfo, s => ({
         ...s,
         message: `Removidas ${list.length - left} de ${list.length}.${left ? ' Veja as que falharam na lista.' : ''}`,
@@ -547,7 +541,7 @@ export const register: Register = (on, options) => {
       const ws = list.filter(w => CAT_OF[w.status] === c.id)
       return { ...c, count: ws.length, mb: sum(ws), est: ws.some(w => w.isSizeEstimated === true) }
     })
-    const removable = list.filter(w => w.isRemovable)
+    const removable = list.filter(isBulk)
     const totalMb = sum(list)
     const freeMb = sum(removable)
     const freeEst = removable.some(w => w.isSizeEstimated === true)
@@ -572,7 +566,7 @@ export const register: Register = (on, options) => {
     const statusLine = info.isScanning
       ? `⟳ ${info.step}…${list.some(w => w.isSizeEstimated) ? ' · ~ = estimado por outra worktree do repositório' : ''}`
       : info.finishedAt
-        ? `verificado há ${ago(info.finishedAt, now)} · em uso = sessão nas últimas ${ACTIVE_HOURS} h`
+        ? `verificado há ${ago(info.finishedAt, now)} · em uso = sessão aberta nas últimas ${ACTIVE_HOURS} h`
         : 'ainda não verificado'
 
     const barWidth = Math.max(10, Math.min(60, cols - 4))
@@ -706,7 +700,7 @@ export const register: Register = (on, options) => {
                         pending === w.path ? (
                           <>
                             <Button key={`yes:${w.path}`} variant="primary" onPress={() => ops?.remove(w)}>
-                              Confirmar
+                              {w.flowFiles.length > 0 ? 'Confirmar (apaga tempos.md)' : 'Confirmar'}
                             </Button>
                             <Button key={`no:${w.path}`} onPress={() => update($, confirm, () => null)}>
                               Cancelar

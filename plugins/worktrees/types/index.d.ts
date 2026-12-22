@@ -4,6 +4,7 @@ export type WtStatus =
   | 'nao-enviado'
   | 'pr-aberto'
   | 'recente'
+  | 'contem'
   | 'concluida'
   | 'pr-fechado'
   | 'parada'
@@ -22,7 +23,12 @@ export type Wt = {
   repoName: string
   name: string
   branch: string | null
+  /** Arquivos sem commit que são trabalho (fora fim de linha e tempos.md do fluxo). */
   dirty: number
+  /** tempos.md do fluxo sem commit: se perde ao remover, com aviso. */
+  flowFiles: string[]
+  /** Worktrees registradas dentro da pasta desta. */
+  nested: string[]
   lostCommits: number
   pr: { number: number; state: string } | null
   isInBase: boolean

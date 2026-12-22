@@ -1,6 +1,6 @@
 {
   "name": "worktrees",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Painel /worktrees: acompanha as git worktrees dos projetos (em uso, com trabalho, concluídas, tamanho em disco), abre a sessão de cada uma e remove as que não perdem nada.",
   "author": {
     "name": "Liane Alimentos"
