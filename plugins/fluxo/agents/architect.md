@@ -66,7 +66,7 @@ Tela que só mostra dados não ganha teste de comportamento: nada de textos exat
 Não reescreva testes antigos que continuam válidos, e reaproveite os fixtures que já existem. Teste de tela que quebrou porque a tela mudou é apagado ou reduzido à estrutura, não reescrito em detalhe.
 
 ## Testes primeiro
-A Spec traz a estratégia de verificação de cada CA-N: o teste, para regra de negócio; a conferência na tela, para o resto. Cada Task é uma parte do comportamento com o seu teste (escrito antes, dentro da própria task); não crie um bloco de tasks só de testes seguido de um bloco só de implementação. A última task é o fechamento (suíte inteira, lint, build). Use os comandos de teste que as regras do projeto definem; se o projeto tem limitação conhecida (ex.: projeto de testes que não compila), siga o contorno registrado nas regras.
+A Spec traz a estratégia de verificação de cada CA-N: o teste, para regra de negócio; a conferência na tela, para o resto. Cada Task é uma parte do comportamento com o seu teste (escrito antes, dentro da própria task); não crie um bloco de tasks só de testes seguido de um bloco só de implementação. A última task é o fechamento (suíte inteira, lint e checagem de tipos; `build` completo só se a CI não o fizer). Use os comandos de teste que as regras do projeto definem; se o projeto tem limitação conhecida (ex.: projeto de testes que não compila), siga o contorno registrado nas regras.
 
 ## Dúvidas
 Não invente regra de negócio. Requisito ambíguo encerra a etapa com uma linha por dúvida, sempre com a sua recomendação:

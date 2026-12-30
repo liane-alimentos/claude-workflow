@@ -38,6 +38,13 @@ Se as tasks aprovadas vierem no formato antigo (um bloco só de testes antes da 
 
 Use os comandos e os contornos de teste das regras do projeto. Não altere um teste para fazê-lo passar sem voltar à spec. Se você achar que um teste está errado, isso é uma dúvida: devolva como `PERGUNTA:`.
 
+## Recursos da máquina
+Outros agentes trabalham ao mesmo tempo nesta máquina. Siga a seção "Recursos da máquina" das regras do projeto; se ela não existir, vale isto:
+- **Dependências:** com `pnpm-lock.yaml`, `pnpm install --frozen-lockfile --prefer-offline`. Sem pnpm, não rode `npm install`, `npm ci` nem `yarn install` por conta própria: devolva `PERGUNTA:`, dizendo se `package.json` e lockfile mudaram em relação à branch principal.
+- **Serviços:** não suba `next dev`, `vite`, watcher, banco, Redis nem mock; use a instância que já está no ar.
+- **Memória e CPU:** não sobrescreva `NODE_OPTIONS`. Prefira `tsc --noEmit`, testes filtrados e lint dos arquivos alterados a `build` completo; testes sem modo watch e com poucos workers; .NET com `-m:2 -nodeReuse:false`. Um comando pesado por vez.
+- **Processos:** encerre, pelo PID, tudo o que você iniciou em segundo plano antes do relatório, também em caso de falha. Nunca encerre por nome.
+
 ## Dúvidas
 Requisito ou escopo ambíguo, ou conflito entre spec e código, encerram a execução:
 
@@ -59,4 +66,5 @@ Termine com:
 - Tasks concluídas
 - Commits
 - Resultado dos testes
+- Processos iniciados em segundo plano e encerrados (ou "nenhum")
 - Pendências (ou "nenhuma")

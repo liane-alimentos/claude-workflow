@@ -166,7 +166,7 @@ Reprovado o trabalho, a sessão devolve a lista de achados de uma vez (bloqueant
 
 ### 5a. Rodadas de tela
 Depois da revisão, o usuário costuma conferir a tela no ar e pedir ajustes. Ajuste só visual (CSS, layout, texto, ícone, ordem de elementos, sem regra de negócio, sem API e sem dado novo) segue um caminho curto:
-- A sessão aciona um `developer` novo com o pedido do usuário nas palavras dele (e as capturas, se houver). Ele implementa, roda os testes afetados, lint e build, e faz commit. **Sem Reviewer nessa rodada.**
+- A sessão aciona um `developer` novo com o pedido do usuário nas palavras dele (e as capturas, se houver). Ele implementa, roda os testes afetados, lint e checagem de tipos, e faz commit. **Sem Reviewer nessa rodada.**
 - Decisão visual sem mockup (peso, cor, destaque, o que vem primeiro) vira pergunta ao usuário com duas opções antes de codificar, em vez de a sessão escolher.
 - Ajuste que mexe em regra, dado, API ou permissão não é de tela: segue o caminho da seção 5, com Reviewer.
 - Antes do PR, se houve rodadas de tela, um `reviewer` novo faz **uma** revisão de rodada sobre o diff acumulado desde o último commit revisado.
@@ -183,6 +183,13 @@ A sessão da demanda é a parte mais cara do fluxo: ela começa com ~85 mil toke
 - **Relatório curto:** peça aos agentes o formato de saída obrigatório deles, sem colar diffs nem saídas completas de teste.
 - **Não fique conferindo o agente.** Agente em segundo plano avisa quando termina. Só verifique o estado dele se o usuário perguntar ou se não houver aviso depois de muito tempo (mais de 30 min sem nenhum commit).
 - **Contexto longo:** depois da aprovação das Tasks e a cada 3 rodadas de tela, sugira ao usuário rodar `/compact` nesta sessão. Os registros do fluxo (`us.md`, `tasks.md`, kanban) guardam o estado; a sessão retoma a partir deles.
+
+## Recursos da máquina
+Várias demandas rodam ao mesmo tempo na mesma máquina. A política está na seção "Recursos da máquina" das regras do projeto; se ela não existir, ofereça `/fluxo:recursos`. Na condução da demanda:
+- **Ao criar o worktree**, não instale dependências por reflexo. Com pnpm, a instalação usa o store global. Sem pnpm, pergunte ao usuário antes de instalar e siga o `/fluxo:recursos` para reaproveitar o `node_modules` quando `package.json` e lockfile não mudaram. Um link desses é removido antes do worktree.
+- **Um agente pesado por vez** em cada demanda: não rode Developer e Reviewer em paralelo, nem a suíte na sessão enquanto um deles a roda.
+- **Para conferir uma tela**, use o servidor que já está no ar. Se for indispensável ver o código do worktree, a sessão sobe um único servidor, em porta explícita, e o encerra depois da conferência.
+- **Antes da entrega e ao parar**, confira que nada iniciado pela demanda ficou rodando (`/fluxo:recursos`, "Processos órfãos").
 
 ## Retomar uma demanda em outra sessão
 Uma branch só pode estar em um worktree por vez. Quando a demanda passa de uma sessão para outra (as Tasks aprovadas numa sessão e a implementação noutra, por exemplo), a branch não pode ficar presa no worktree da sessão anterior.

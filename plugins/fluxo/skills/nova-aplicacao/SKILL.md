@@ -39,7 +39,8 @@ Os nomes são o `client_id` no realm `liane` e o prefixo dos groups (`/apps/<cli
 ```text
 {{slug}}/
   README.md                      objetivo, apps, como rodar, links
-  CLAUDE.md                      regras do projeto (Keycloak, design system, segredos, testes)
+  CLAUDE.md                      regras do projeto (Keycloak, design system, segredos, testes, recursos)
+  AGENTS.md                      aponta para o CLAUDE.md e repete a política de recursos (Antigravity e outros agentes)
   .gitignore  .gitattributes  .editorconfig
   .claude/
     fluxo.json                   configuração do fluxo
@@ -78,15 +79,16 @@ Os marcadores não têm espaço (`{{slug}}`); as expressões do GitHub Actions (
 
 | Stack | Comandos |
 |---|---|
-| .NET 9 | `dotnet build`, `dotnet test`, só alguns testes: `dotnet test --filter <Nome>`, `dotnet run --project <Api>` |
+| .NET 9 | `dotnet build -m:2 -nodeReuse:false`, `dotnet test -m:2 -nodeReuse:false`, só alguns testes: `dotnet test -m:2 -nodeReuse:false --filter <Nome>`, `dotnet run --project <Api>` |
 | Python 3.12 (FastAPI) | `poetry install`, `poetry run pytest`, só alguns testes: `poetry run pytest <arquivo> -k <nome>`, `poetry run ruff check .`, `poetry run uvicorn <app>:app --reload` |
-| Node.js (TypeScript) | `pnpm install`, `pnpm test`, só alguns testes: `pnpm test -- <arquivo>`, `pnpm lint`, `pnpm dev` |
-| Next.js / React + Vite | `pnpm install` (com `GITHUB_TOKEN` para o design system), `pnpm dev`, `pnpm test`, só alguns testes: `pnpm test -- <arquivo>`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` |
+| Node.js (TypeScript) | `pnpm install --frozen-lockfile --prefer-offline`, `pnpm test`, só alguns testes: `pnpm test -- <arquivo>`, `pnpm lint`, `pnpm dev` |
+| Next.js / React + Vite | `pnpm install --frozen-lockfile --prefer-offline` (com `GITHUB_TOKEN` para o design system), `pnpm dev`, `pnpm test`, só alguns testes: `pnpm test -- <arquivo>`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` (só quando a CI não cobrir) |
 
 No `ci.yml`, um backend Node.js usa uma cópia do job `web` apontando para `apps/{{backend}}`; os jobs das stacks não escolhidas saem.
 
 ## 4. Arquivos
 - **`README.md`**, **`CLAUDE.md`**, **`docs/deploy/DEPLOY.md`**, **`apps/*/README.md`**: dos modelos em `templates/`, preenchidos.
+- **Política de recursos**: depois de gravar o `CLAUDE.md`, siga `/fluxo:recursos` ("Aplicar a política a um repositório"); o script acrescenta o bloco ao `CLAUDE.md` e cria o `AGENTS.md`. Não copie o texto à mão. Projetos Node usam sempre pnpm: a 001 fixa a versão em `packageManager` no `package.json` e versiona o `pnpm-lock.yaml`.
 - **`.claude/fluxo.json`**: `{ "branchPrincipal": "{{branch}}", "pastaDemandas": "docs/demandas", "kanban": "docs/demandas/README.md", "pastaHandoff": "docs/handoff", "pastaWorktrees": ".claude/worktrees", "regras": ["CLAUDE.md"], "apps": { "{{backend}}": "apps/{{backend}}", "{{frontend}}": "apps/{{frontend}}" } }` (em `apps`, só as que existirem; o nome é o prefixo da tag `<app>-vX.Y.Z` do `publish.yml`). Se o backend for .NET, acrescente `"reviewerComandos": { "dotnet": ["build", "test"] }`; se o frontend usar pnpm, `"reviewerComandos": { "pnpm": ["test", "lint", "build"] }` (junte os dois quando houver ambos). Não libere subcomandos que rodam qualquer programa, como `pnpm exec`, `pnpm dlx` ou `poetry run`.
 - **`.claude/settings.json`**: o mesmo do `/fluxo:iniciar` (marketplace `liane` e `fluxo@liane`).
 - **`docs/demandas/_template/`**: copie os modelos de `../iniciar/templates/`.
@@ -99,7 +101,7 @@ No `ci.yml`, um backend Node.js usa uma cópia do job `web` apontando para `apps
   @liane-alimentos:registry=https://npm.pkg.github.com
   //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
   ```
-- **`.gitignore`**: `.env`, `.env.*` (exceto `.env.example`), `node_modules/`, `bin/`, `obj/`, `.venv/`, `__pycache__/`, `.next/`, `dist/`, `coverage/`, `*.tsbuildinfo`, `.claude/worktrees/`, `.claude/settings.local.json`, `.tmp/`.
+- **`.gitignore`**: `.env`, `.env.*` (exceto `.env.example`), `node_modules` (sem barra no fim, para valer também para link), `bin/`, `obj/`, `.venv/`, `__pycache__/`, `.next/`, `dist/`, `coverage/`, `*.tsbuildinfo`, `.claude/worktrees/`, `.claude/settings.local.json`, `.tmp/`.
 - **`.gitattributes`**: `* text=auto eol=lf`. **`.editorconfig`**: UTF-8, LF, 2 espaços (4 em `.cs` e `.py`).
 
 Nenhum segredo nos arquivos: senhas, client secrets e tokens ficam fora do Git e entram por variável de ambiente; o `DEPLOY.md` só diz onde cada um é configurado.

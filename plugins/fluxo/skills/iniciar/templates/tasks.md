@@ -10,4 +10,4 @@ O Developer marca ☑ na coluna Status no mesmo commit da task.
 |---|---|---|---|---|
 | 1 | <parte do comportamento> (CA-1, CA-2) | §Mudanças por camada › Backend | teste novo falha antes e passa depois (<comando de teste>) | ☐ |
 | 2 | <parte do comportamento> (CA-3…) | §Mudanças por camada › Frontend | idem | ☐ |
-| 3 | Fechamento: suíte inteira, lint e build | — | tudo passa | ☐ |
+| 3 | Fechamento: suíte inteira, lint e checagem de tipos | — | tudo passa | ☐ |

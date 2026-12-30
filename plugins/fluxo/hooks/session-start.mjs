@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { importaAgents, lerPolitica, temPolitica } from '../skills/recursos/scripts/politica.mjs';
 
 const DEMANDA = /^(feat|docs|fix)\/(\d{3}[a-z]?-[a-z0-9][a-z0-9-]*)$/;
 
@@ -43,6 +44,15 @@ function contextFor(branch) {
   ].join(' ');
 }
 
+// A política de recursos vem do CLAUDE.md do projeto. Sem o bloco lá (projeto ou branch que ainda
+// não o tem), a sessão a recebe por aqui.
+function politicaAusente(root) {
+  const ler = (nome) => (existsSync(join(root, nome)) ? readFileSync(join(root, nome), 'utf8') : '');
+  const claude = ler('CLAUDE.md');
+  if (temPolitica(claude) || (importaAgents(claude) && temPolitica(ler('AGENTS.md')))) return '';
+  return `\n\n${lerPolitica()}`;
+}
+
 function main() {
   let input = {};
   try {
@@ -55,7 +65,13 @@ function main() {
   const root = gitOut(cwd, 'rev-parse', '--show-toplevel') || cwd;
   if (!existsSync(join(root, '.claude', 'fluxo.json'))) return;
   const branch = gitOut(root, 'branch', '--show-current');
-  const output = { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: contextFor(branch) } };
+  let politica = '';
+  try {
+    politica = politicaAusente(root);
+  } catch {
+    // Sem a política, o papel da sessão ainda vale.
+  }
+  const output = { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: contextFor(branch) + politica } };
   process.stdout.write(JSON.stringify(output));
 }
 
